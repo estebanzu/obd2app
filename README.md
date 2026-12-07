@@ -144,8 +144,11 @@ Run `make help` to see all targets:
 make build       # Compile all Python modules, verify imports, validate EV JSONs + PWA manifest/JS
 make lint        # Run ruff linter across all Python sources & tests + frontend/SW JS check
 make test        # Run pytest unit & FastAPI integration tests
-make e2e         # Run Playwright browser E2E tests (ICE, EV, and PWA flows)
+make e2e         # Run Playwright browser E2E tests (ICE, EV, Test Data, NHTSA, and PWA flows)
 make security    # Run bandit (SAST), pip-audit (CVEs), and secret/eval hygiene checks
+make sanity      # Fast sanity gate (build -> lint -> test)
+make ci          # Full read-only CI pipeline (alias for validate)
+make hooks       # Install tracked Git pre-commit hook (.githooks/pre-commit -> make sanity)
 make validate    # Run the entire CI pipeline (build -> lint -> test -> security -> e2e)
 make clean       # Remove caches and temp artifacts
 ```

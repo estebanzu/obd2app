@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import glob
+import json
 import os
 import socket
 import subprocess
@@ -139,4 +140,82 @@ def test_pwa_manifest_and_service_worker_e2e(server_url, page):
         "async () => { const reg = await navigator.serviceWorker.ready; return reg.active ? reg.scope : ''; }"
     )
     assert sw_ready.startswith(server_url)
+    assert not errors, errors
+
+
+def test_testdata_controls_e2e(server_url, page):
+    pg, errors = page
+    pg.goto(server_url)
+    pg.wait_for_selector("#tdScenario option[value='lean_vacuum_leak']", state="attached", timeout=8000)
+    pg.click("#sourceSeg button[data-src='testdata']")
+    pg.select_option("#tdScenario", "lean_vacuum_leak")
+    pg.click("#btnTdLoad")
+    pg.wait_for_selector("#storedList .dtc code", timeout=8000)
+    assert "P0171" in pg.locator("#storedList code").all_text_contents()
+    pg.wait_for_selector("#replayBox", state="visible", timeout=5000)
+    assert pg.locator("#tdPos").text_content().startswith("row 1 /")
+
+    # Step forward and verify play/pause toggle
+    pg.click("#btnTdStep")
+    pg.wait_for_function("document.querySelector('#tdPos').textContent.startsWith('row 2 /')", timeout=5000)
+    pg.click("#btnTdPlay")
+    pg.wait_for_function("document.querySelector('#btnTdPlay').textContent.includes('Playing')", timeout=5000)
+    pg.click("#btnTdPause")
+    pg.wait_for_function("document.querySelector('#btnTdPlay').textContent.trim() === '▶ Play'", timeout=5000)
+
+    pg.click("#btnDisconnect")
+    assert not errors, errors
+
+
+def test_csv_upload_and_replay_e2e(server_url, page):
+    pg, errors = page
+    pg.goto(server_url)
+    pg.click("#sourceSeg button[data-src='testdata']")
+    pg.set_input_files(
+        "#tdFile",
+        {
+            "name": "sample.csv",
+            "mimeType": "text/csv",
+            "buffer": b"Time (s),RPM,Coolant Temp (C),DTC\n0,850,88,P0171\n1,2100,90,P0171\n",
+        },
+    )
+    pg.click("#btnTdUpload")
+    pg.wait_for_selector("#storedList .dtc code", timeout=8000)
+    assert pg.locator("#storedList code").all_text_contents() == ["P0171"]
+    assert pg.locator("#tdPos").text_content().strip() == "row 1 / 2"
+
+    pg.click("#btnTdStep")
+    pg.wait_for_function("document.querySelector('#tdPos').textContent.trim() === 'row 2 / 2'", timeout=5000)
+
+    pg.click("#btnDisconnect")
+    assert not errors, errors
+
+
+def test_vehicle_enrichment_e2e(server_url, page):
+    pg, errors = page
+    mock_payload = {
+        "vin": {"year": "2014", "make": "HONDA", "model": "ACCORD", "engine": "2.4L 4-cyl", "valid": True},
+        "recalls": [
+            {
+                "campaign": "24V123000",
+                "component": "FUEL SYSTEM",
+                "summary": "Test recall summary",
+                "remedy": "Replace pump",
+            }
+        ],
+        "recalls_count": 1,
+        "complaints": {"total": 12, "top_components": [{"component": "ENGINE", "count": 7}]},
+        "cached": True,
+        "errors": [],
+    }
+    pg.route(
+        "**/api/vehicle/enrichment*",
+        lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(mock_payload)),
+    )
+    pg.goto(server_url)
+    pg.fill("#vVin", "1HGCM82633A123456")
+    pg.click("#btnNhtsa")
+    pg.wait_for_selector("#nhtsaBox", state="visible", timeout=8000)
+    assert "24V123000" in pg.locator("#nhtsaBox").inner_text()
+    assert "1 recall(s)" in pg.locator("#nhtsaBadge").inner_text()
     assert not errors, errors

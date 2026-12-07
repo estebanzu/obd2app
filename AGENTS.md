@@ -47,6 +47,9 @@ make lint        # ruff check (all Python sources + tests) + frontend/SW JS chec
 make test        # Unit & FastAPI integration tests (pytest)
 make e2e         # Playwright E2E browser tests (spins up an ephemeral server on a free port)
 make security    # bandit (SAST across all 7 Python modules) + pip-audit (CVEs) + secret & eval/exec hygiene checks
+make sanity      # Fast sanity gate (build -> lint -> test), also run by .githooks/pre-commit
+make ci          # Full read-only CI pipeline (alias for validate)
+make hooks       # Install tracked Git pre-commit hook (core.hooksPath=.githooks)
 make validate    # Full gate: build -> lint -> test -> security -> e2e
 ```
 

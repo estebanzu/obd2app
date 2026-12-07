@@ -9,7 +9,7 @@ PORT       ?= 8000
 PY_SOURCES := app.py obd_service.py ev_service.py ai_service.py data_fetcher.py replay_service.py obd_parser.py
 
 .PHONY: help setup install build build-backend build-frontend start dev \
-        lint test e2e security validate check clean
+        lint test e2e security sanity ci hooks validate check clean
 
 help: ## Show available Makefile targets
 	@echo "OBD2 AI Diagnostic - Available targets:"
@@ -107,6 +107,16 @@ security: $(PY) ## Run SAST (bandit), dependency audit (pip-audit), and secret h
 		assert not re.search(r'\b(eval|exec)\s*\(', ev_src), 'Unsafe eval/exec found in ev_service.py'; \
 		print('  OK: no hardcoded keys, .env ignored, no eval/exec')"
 	@echo "[security] All security checks passed."
+
+sanity: build lint test ## Fast sanity gate (build, lint, unit & API tests)
+	@echo "[sanity] Sanity checks passed!"
+
+ci: validate ## Full read-only CI pipeline (build, lint, test, security, e2e)
+
+hooks: ## Install tracked Git pre-commit hook (.githooks/pre-commit -> make sanity)
+	@chmod +x .githooks/pre-commit
+	@git config core.hooksPath .githooks
+	@echo "[hooks] Installed pre-commit hook (core.hooksPath=.githooks)"
 
 validate: build lint test security e2e ## Run full validation suite (build, lint, test, security, e2e)
 	@echo "[validate] All checks passed!"
