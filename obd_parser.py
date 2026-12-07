@@ -9,7 +9,7 @@ DTC payloads.
 from __future__ import annotations
 
 import re
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 # pid hex -> (key, label, unit, byte count, decoder)
 PID_DEFS: Dict[str, Dict[str, Any]] = {
@@ -99,7 +99,6 @@ def parse_elm_response(text: str) -> Dict[str, Any]:
     """
     raw = (text or "").replace("\r", "\n")
     cleaned = raw.replace(">", "").strip()
-    upper = cleaned.upper()
     lines = [ln.strip() for ln in cleaned.split("\n") if ln.strip()]
 
     status = "ok"
@@ -136,7 +135,7 @@ def decode_pid_hex(text: str, pid: str) -> Dict[str, Any]:
 
     Returns ``{"pid","key","label","unit","value","bytes","ok"}``.
     """
-    pid = (pid or "").lower().replace("0x", "").replace(" ", "")
+    pid = (pid or "").upper().replace("0x", "").replace(" ", "")
     info = PID_DEFS.get(pid)
     if not info:
         return {"ok": False, "pid": pid, "error": f"Unsupported PID {pid}", "value": None}
@@ -154,18 +153,18 @@ def decode_pid_hex(text: str, pid: str) -> Dict[str, Any]:
                 "error": "no payload bytes", "status": "no_data"}
 
     need = int(info["bytes"])
-    # Ensure we have the PID echo (two bytes) followed by data.
-    if len(payload) >= need + 2 and payload[0] == int(pid[-2:], 16) and payload[1] == int(pid[-1], 16):
-        payload = payload[2:]
-    if len(payload) < need:
-        # Strip a possible PID echo before giving up.
-        payload = _hex_bytes(text)[-need:]
-    if len(payload) < need:
+    # The payload from _payload_after_mode starts with the PID byte followed by
+    # data bytes. Skip the PID byte and use the next `need` bytes as data.
+    if len(payload) > need:
+        data_payload = payload[1:1 + need]
+    elif len(payload) >= 1 + need:
+        data_payload = payload[1:1 + need]
+    else:
         return {"ok": False, "pid": pid, "key": info["key"], "value": None,
                 "error": "short payload", "status": "no_data"}
 
-    a = payload[0]
-    b = payload[1] if need > 1 else 0
+    a = data_payload[0]
+    b = data_payload[1] if need > 1 else 0
     try:
         value = info["decode"](a, b)
     except Exception as exc:  # pragma: no cover - defensive

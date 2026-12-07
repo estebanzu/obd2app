@@ -34,7 +34,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple, Union
+from typing import Any, Dict, List, Optional, Tuple, Union
 
 log = logging.getLogger("data_fetcher")
 
@@ -161,12 +161,16 @@ def _slug(value: str, max_len: int = 90) -> str:
 # HTTP helpers
 # ---------------------------------------------------------------------------
 def _http_get(url: str, timeout: float = 30.0) -> bytes:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https":
+        raise ValueError(f"Refusing non-HTTPS URL: {url}")
     req = urllib.request.Request(url, headers={
         "User-Agent": USER_AGENT,
         "Accept": "application/json, text/csv, text/plain, */*",
     })
     context = ssl.create_default_context()
-    with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:
+    # Scheme validated as https-only above
+    with urllib.request.urlopen(req, timeout=timeout, context=context) as resp:  # nosec B310
         return resp.read()
 
 
@@ -373,23 +377,24 @@ def parse_time_value(value: Any, unit: str = "") -> Optional[float]:
     return value_s
 
 
-def _read_text(source: Union[str, bytes, Path, io.IOBase]) -> Tuple[str, str]:
+def _read_text(source: Union[str, bytes, Path, io.IOBase], *, allow_path: bool = True) -> Tuple[str, str]:
     if isinstance(source, Path):
         return source.read_text(encoding="utf-8-sig", errors="replace"), source.name
     if isinstance(source, bytes):
         return source.decode("utf-8-sig", errors="replace"), "<bytes>"
     if hasattr(source, "read"):
         data = source.read()
-        return _read_text(data)
+        return _read_text(data, allow_path=allow_path)
     text = str(source)
-    if "\n" not in text and "\r" not in text and len(text) < 500 and Path(text).exists():
+    if allow_path and "\n" not in text and "\r" not in text and len(text) < 500 and Path(text).exists():
         p = Path(text)
         return p.read_text(encoding="utf-8-sig", errors="replace"), p.name
     return text, "<string>"
 
 
 def parse_obd_csv(source: Union[str, bytes, Path, io.IOBase],
-                  filename: Optional[str] = None) -> Dict[str, Any]:
+                  filename: Optional[str] = None,
+                  *, allow_path: bool = True) -> Dict[str, Any]:
     """Normalize an OBD-II CSV log into canonical snapshot rows.
 
     ``source`` may be CSV text, raw bytes, a filesystem path, or a file-like
@@ -397,7 +402,7 @@ def parse_obd_csv(source: Union[str, bytes, Path, io.IOBase],
     ``columns`` (original header -> canonical key), ``missing_pids`` and any
     DTCs found in a ``DTC`` column.
     """
-    text, auto_name = _read_text(source)
+    text, auto_name = _read_text(source, allow_path=allow_path)
     name = filename or auto_name
     text = text.replace("\ufeff", "").replace("\r\n", "\n").replace("\r", "\n")
     if not text.strip():

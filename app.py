@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import os
+import re
 import threading
 import uuid
 from contextlib import asynccontextmanager
@@ -30,11 +31,11 @@ STATIC_DIR = BASE_DIR / "static"
 
 load_dotenv(ENV_PATH)
 
+import data_fetcher  # noqa: E402
 import ev_service  # noqa: E402
+import replay_service  # noqa: E402
 from ai_service import ai  # noqa: E402  (needs env loaded first)
 from obd_service import BAUD_OPTIONS, OBDService, service  # noqa: E402
-import data_fetcher  # noqa: E402
-import replay_service  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("app")
@@ -81,6 +82,8 @@ class Store:
 
 store = Store(SESSIONS_PATH)
 last_scan: Dict[str, Any] = {}
+last_scan_lock = threading.Lock()
+MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
 
 
 # --------------------------------------------------------------------------
@@ -149,11 +152,29 @@ class SettingsReq(BaseModel):
 
 
 # --------------------------------------------------------------------------
-# Frontend
+# Frontend & PWA
 # --------------------------------------------------------------------------
 @app.get("/", include_in_schema=False)
 def index():
     return FileResponse(STATIC_DIR / "index.html")
+
+
+@app.get("/manifest.webmanifest", include_in_schema=False)
+def pwa_manifest():
+    return FileResponse(
+        STATIC_DIR / "manifest.webmanifest",
+        media_type="application/manifest+json",
+        headers={"Cache-Control": "no-cache"},
+    )
+
+
+@app.get("/sw.js", include_in_schema=False)
+def pwa_service_worker():
+    return FileResponse(
+        STATIC_DIR / "sw.js",
+        media_type="application/javascript",
+        headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"},
+    )
 
 
 # --------------------------------------------------------------------------
@@ -192,7 +213,8 @@ def api_ev_profiles():
 
 @app.post("/api/disconnect")
 def api_disconnect():
-    last_scan.clear()
+    with last_scan_lock:
+        last_scan.clear()
     return service.disconnect()
 
 
@@ -234,8 +256,9 @@ def api_testdata_load(req: TestDataLoadReq):
         raise HTTPException(400, str(e))
     if res.get("error"):
         raise HTTPException(400, res["error"])
-    last_scan.clear()
-    last_scan.update(res.get("scan") or {})
+    with last_scan_lock:
+        last_scan.clear()
+        last_scan.update(res.get("scan") or {})
     return res
 
 
@@ -248,7 +271,10 @@ def api_testdata_upload(req: TestDataLoadReq):
 
 @app.post("/api/testdata/control")
 def api_testdata_control(req: ReplayControlReq):
-    res = service.replay_control(req.action, req.index)
+    try:
+        res = service.replay_control(req.action, req.index)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
     if res.get("error"):
         raise HTTPException(400, res["error"])
     return res
@@ -315,14 +341,16 @@ def api_scan():
         log.exception("scan failed")
         res = {"error": f"Scan failed: {e}"}
     if "error" not in res:
-        last_scan.clear()
-        last_scan.update(res)
+        with last_scan_lock:
+            last_scan.clear()
+            last_scan.update(res)
     return res
 
 
 @app.get("/api/scan/last")
 def api_scan_last():
-    return last_scan or {}
+    with last_scan_lock:
+        return dict(last_scan) if last_scan else {}
 
 
 @app.post("/api/clear")
@@ -332,7 +360,8 @@ def api_clear():
     except Exception as e:
         res = {"ok": False, "error": str(e)}
     if res.get("ok"):
-        last_scan.clear()
+        with last_scan_lock:
+            last_scan.clear()
     return res
 
 
@@ -349,11 +378,15 @@ def api_raw(req: RawReq):
 # --------------------------------------------------------------------------
 @app.post("/api/diagnose")
 def api_diagnose(req: DiagnoseReq):
-    snapshot = req.snapshot or (dict(last_scan) if last_scan else None)
-    if snapshot is None and service.mode in ("simulator", "obd", "test_data"):
+    with last_scan_lock:
+        cached_scan = dict(last_scan) if last_scan else None
+    snapshot = req.snapshot or cached_scan
+    if snapshot is None and service.mode in ("simulator", "obd", "ev", "test_data"):
         snapshot = service.full_scan()
         if "error" not in snapshot:
-            last_scan.update(snapshot)
+            with last_scan_lock:
+                last_scan.clear()
+                last_scan.update(snapshot)
     vehicle = req.vehicle.model_dump()
 
     # Live NHTSA context: recalls + owner complaints are injected into the
@@ -424,7 +457,8 @@ def api_chat(req: ChatReq):
 # --------------------------------------------------------------------------
 @app.get("/api/sessions")
 def api_sessions():
-    data = store.load()
+    with store.lock:
+        data = store.load()
     return [{
         "id": s["id"], "created": s["created"], "vehicle": s["vehicle"],
         "symptoms": s.get("symptoms", "")[:120],
@@ -435,7 +469,9 @@ def api_sessions():
 
 @app.get("/api/sessions/{sid}")
 def api_session(sid: str):
-    s = next((s for s in store.load()["sessions"] if s["id"] == sid), None)
+    with store.lock:
+        data = store.load()
+    s = next((s for s in data["sessions"] if s["id"] == sid), None)
     if not s:
         raise HTTPException(404, "Session not found")
     return s
@@ -452,7 +488,8 @@ def api_session_delete(sid: str):
 
 @app.get("/api/profiles")
 def api_profiles():
-    return store.load()["profiles"]
+    with store.lock:
+        return store.load()["profiles"]
 
 
 @app.post("/api/profiles")
@@ -502,6 +539,8 @@ def api_settings_save(req: SettingsReq):
         os.environ["GEMINI_API_KEY"] = key
     if req.model:
         m = req.model.strip()
+        if not MODEL_NAME_RE.fullmatch(m):
+            raise HTTPException(400, "Invalid model name format")
         set_key(str(ENV_PATH), "GEMINI_MODEL", m, quote_mode="never")
         os.environ["GEMINI_MODEL"] = m
     ai.reset()

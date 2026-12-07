@@ -1,15 +1,12 @@
 """API endpoint tests: Test Data mode, replay controls and AI prompt payload."""
 from __future__ import annotations
 
-import json
 from types import SimpleNamespace
 
 import pytest
 
 import ai_service
 import data_fetcher
-from obd_service import service
-
 
 FAKE_DIAGNOSIS = """## 1. Summary
 Most likely an intake vacuum leak. Drive with caution.

@@ -6,7 +6,7 @@ UV         := $(shell command -v uv 2>/dev/null)
 NODE       := $(shell command -v node 2>/dev/null)
 HOST       ?= 127.0.0.1
 PORT       ?= 8000
-PY_SOURCES := app.py obd_service.py ev_service.py ai_service.py
+PY_SOURCES := app.py obd_service.py ev_service.py ai_service.py data_fetcher.py replay_service.py obd_parser.py
 
 .PHONY: help setup install build build-backend build-frontend start dev \
         lint test e2e security validate check clean
@@ -46,12 +46,19 @@ build-backend: $(PY) ## Compile Python modules, verify imports, and validate EV 
 	@echo "[build-backend] Validating EV profiles in ev_profiles/..."
 	@$(PY) -c "import ev_service as e; ps = e.load_profiles(); errs = {k: p['error'] for k, p in ps.items() if 'error' in p}; assert ps and not errs, f'Invalid profiles: {errs}'; print(f'  OK: {len(ps)} EV profiles validated')"
 
-build-frontend: $(PY) ## Validate static/index.html structure and embedded JavaScript syntax
-	@echo "[build-frontend] Checking static/index.html..."
+build-frontend: $(PY) ## Validate static/index.html, PWA manifest/SW, and embedded JS syntax
+	@echo "[build-frontend] Checking static/index.html & PWA assets..."
 	@test -s static/index.html
-	@$(PY) -c "import re, pathlib; html = pathlib.Path('static/index.html').read_text(encoding='utf-8'); m = re.search(r'<script>(.*)</script>', html, re.S); assert m, 'No <script> block found'; pathlib.Path('/tmp/obd2_frontend_check.js').write_text(m.group(1), encoding='utf-8')"
+	@test -s static/manifest.webmanifest
+	@test -s static/sw.js
+	@$(PY) -c "import json, pathlib, re; \
+		m = json.loads(pathlib.Path('static/manifest.webmanifest').read_text(encoding='utf-8')); \
+		assert m.get('name') and m.get('start_url') == '/' and m.get('display') == 'standalone' and m.get('icons'), 'Invalid manifest.webmanifest'; \
+		html = pathlib.Path('static/index.html').read_text(encoding='utf-8'); \
+		s = re.search(r'<script>(.*)</script>', html, re.S); assert s, 'No <script> block found'; \
+		pathlib.Path('/tmp/obd2_frontend_check.js').write_text(s.group(1), encoding='utf-8')"
 	@if [ -n "$(NODE)" ]; then \
-		$(NODE) --check /tmp/obd2_frontend_check.js && echo "  OK: embedded JS syntax valid (node --check)"; \
+		$(NODE) --check /tmp/obd2_frontend_check.js && $(NODE) --check static/sw.js && echo "  OK: embedded JS + sw.js syntax valid (node --check)"; \
 	else \
 		echo "  WARN: node not found; skipped JS syntax check"; \
 	fi
@@ -93,7 +100,7 @@ security: $(PY) ## Run SAST (bandit), dependency audit (pip-audit), and secret h
 	@$(PY) -c "import pathlib, re; \
 		gi = pathlib.Path('.gitignore').read_text(); assert '.env' in gi, '.env not in .gitignore'; \
 		bad = []; \
-		[bad.append(f) for f in ['app.py','obd_service.py','ev_service.py','ai_service.py','static/index.html'] \
+		[bad.append(f) for f in ['app.py','obd_service.py','ev_service.py','ai_service.py','data_fetcher.py','replay_service.py','obd_parser.py','static/index.html','static/sw.js'] \
 		 if re.search(r'AIza[0-9A-Za-z_-]{30,}', pathlib.Path(f).read_text(encoding='utf-8'))]; \
 		assert not bad, f'Hardcoded Google API key found in: {bad}'; \
 		ev_src = pathlib.Path('ev_service.py').read_text(encoding='utf-8'); \

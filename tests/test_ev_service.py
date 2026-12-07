@@ -153,6 +153,12 @@ def test_formula_evaluator_and_safety():
         ev.eval_formula("__import__('os').system('id')", b"")
     with pytest.raises(ev.FormulaError):
         ev.eval_formula("open('/etc/passwd')", b"")
+    with pytest.raises(ev.FormulaError):
+        ev.eval_formula("9 ** 99", b"")
+    with pytest.raises(ev.FormulaError):
+        ev.eval_formula("1 << 1000", b"")
+    with pytest.raises(ev.FormulaError):
+        ev.eval_formula("1 >> -1", b"")
 
 
 def test_kona_multiframe_isotp_and_uds_dtcs(monkeypatch):

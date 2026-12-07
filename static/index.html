@@ -3,8 +3,15 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0b0e13">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="OBD2 AI">
 <title>AI OBD2 Diagnostic</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff6a1a'/%3E%3Cpath d='M12 14l4-4M5 18a8 8 0 1 1 14 0' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" type="image/svg+xml" href="/static/icons/icon.svg">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <style>
 :root{
   --bg:#0b0e13; --panel:#121720; --panel2:#171d28; --line:#232b3a; --text:#e6ebf2; --muted:#8a96a8;
@@ -203,9 +210,11 @@ table.kv td:last-child{text-align:right;font-family:var(--mono)}
   </div>OBD2 <span style="color:var(--accent)">AI</span> Diagnostic <small>· Gemini Mechanic</small></div>
   <div class="spacer"></div>
   <div class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></div>
+  <button class="btn icon primary" id="btnInstall" style="display:none" title="Install desktop/mobile app">⬇ Install App</button>
   <button class="btn icon" id="btnHistory" title="Diagnostic history">🗂 History</button>
   <button class="btn icon" id="btnSettings" title="Settings">⚙ Settings</button>
 </header>
+<div id="offlineBanner" style="display:none;background:#3a1d0f;border-bottom:1px solid #ff6a1a;color:#ffd5bd;padding:7px 18px;font-size:12.5px;text-align:center">Offline — showing cached PWA shell. Start the local OBD2 server or restore network for live scans and Gemini AI.</div>
 
 <div class="wrap">
   <!-- ================= SIDEBAR ================= -->
@@ -567,7 +576,7 @@ function buildGauges(type){
 function updateGauge(k, pid){
   const g = activeGauges()[k], el = $("g_" + k); if (!g || !el) return;
   const v = pid && pid.value != null && !isNaN(+pid.value) ? +pid.value : null;
-  const gMin = (pid && pid.min != null && k !== "pack_voltage") ? g.min : g.min;
+  const gMin = g.min;
   const gMax = (pid && pid.max != null && k === "pack_voltage") ? Math.max(g.max, +pid.max) : g.max;
   if (k === "pack_voltage") el.querySelector(".tmax").textContent = gMax;
   el.classList.toggle("stale", v == null);
@@ -1253,7 +1262,38 @@ $("profileSel").onchange = () => { const p = state.profiles.find(x => x.id === $
 $("simToggle").onchange = () => { $("port").disabled = $("baud").disabled = $("simToggle").checked; };
 window.addEventListener("beforeunload", stopStream);
 
+/* ---------------- PWA ---------------- */
+let deferredInstallPrompt = null;
+function syncOnlineState(){
+  $("offlineBanner").style.display = navigator.onLine ? "none" : "";
+}
+window.addEventListener("online", () => { syncOnlineState(); toast("Connection restored", "ok"); });
+window.addEventListener("offline", () => { syncOnlineState(); toast("Offline — cached PWA shell active", "warn"); });
+window.addEventListener("beforeinstallprompt", e => {
+  e.preventDefault();
+  deferredInstallPrompt = e;
+  $("btnInstall").style.display = "";
+});
+window.addEventListener("appinstalled", () => {
+  deferredInstallPrompt = null;
+  $("btnInstall").style.display = "none";
+  toast("App installed", "ok");
+});
+$("btnInstall").onclick = async () => {
+  if (!deferredInstallPrompt) return;
+  deferredInstallPrompt.prompt();
+  try { await deferredInstallPrompt.userChoice; } catch {}
+  deferredInstallPrompt = null;
+  $("btnInstall").style.display = "none";
+};
+if ("serviceWorker" in navigator){
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch(() => {});
+  });
+}
+
 (async function init(){
+  syncOnlineState();
   buildGauges("ice");
   await Promise.all([loadPorts(), loadProfiles(), loadEvProfiles(), refreshSettings(), loadTdScenarios(), loadTdDatasets()]);
   try{ applyStatus(await api("/api/status")); }catch{}

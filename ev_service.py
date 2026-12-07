@@ -144,8 +144,13 @@ def eval_formula(expr: str, data: bytes) -> Optional[float]:
             return node.value
         if isinstance(node, ast.BinOp) and type(node.op) in _BIN:
             lhs, rhs = ev(node.left), ev(node.right)
+            if isinstance(node.op, ast.Pow):
+                if abs(rhs) > 32 or abs(lhs) > 1e6:
+                    raise FormulaError(f"Power operand out of bounds in '{expr}'")
             if type(node.op) in (ast.LShift, ast.RShift, ast.BitAnd, ast.BitOr, ast.BitXor):
                 lhs, rhs = int(lhs), int(rhs)
+                if type(node.op) in (ast.LShift, ast.RShift) and (rhs < 0 or rhs > 64):
+                    raise FormulaError(f"Bit shift out of bounds in '{expr}'")
             return _BIN[type(node.op)](lhs, rhs)
         if isinstance(node, ast.UnaryOp) and type(node.op) in _UNARY:
             v = ev(node.operand)

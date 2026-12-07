@@ -15,7 +15,6 @@ from data_fetcher import (
     get_recalls_result,
 )
 
-
 VPIC_PAYLOAD = {
     "Count": 141,
     "Message": "Results returned successfully.",

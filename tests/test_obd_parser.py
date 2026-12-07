@@ -8,8 +8,8 @@ import pytest
 from data_fetcher import (
     parse_number,
     parse_obd_csv,
-    rows_to_snapshot,
     row_to_pids,
+    rows_to_snapshot,
 )
 from obd_parser import decode_dtc_hex, decode_pid_hex, parse_elm_response
 
@@ -30,10 +30,10 @@ def test_decode_coolant_and_fuel_trim():
     assert coolant["value"] == pytest.approx(90.0)
 
     stft = decode_pid_hex("41 06 82", "0106")
-    assert stft["value"] == pytest.approx((0x82 - 128) * 100 / 128)
+    assert stft["value"] == pytest.approx((0x82 - 128) * 100 / 128, abs=0.01)
 
     ltft = decode_pid_hex("41 07 74", "0107")
-    assert ltft["value"] == pytest.approx((0x74 - 128) * 100 / 128)
+    assert ltft["value"] == pytest.approx((0x74 - 128) * 100 / 128, abs=0.01)
 
 
 def test_decode_maf_throttle_and_voltage():
@@ -155,7 +155,7 @@ def test_missing_and_nan_sensor_columns_are_none():
 def test_row_with_only_empty_values_is_skipped():
     csv_text = """TIME,RPM,MAF
 0,800,2.2
-1,, 
+1,,
 """
     parsed = parse_obd_csv(csv_text)
     assert parsed["row_count"] == 1

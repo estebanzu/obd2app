@@ -21,11 +21,9 @@ from data_fetcher import (
     PID_META,
     SCENARIOS_DIR,
     STANDARD_PIDS,
-    list_external_datasets,
     load_external_dataset,
     parse_number,
     parse_obd_csv,
-    rows_to_snapshot,
 )
 
 log = logging.getLogger("replay_service")
@@ -204,7 +202,7 @@ class ReplayController:
         return self._install_csv(load_external_dataset(filename), filename)
 
     def load_csv_text(self, csv_text: Union[str, bytes], filename: Optional[str] = None) -> Dict[str, Any]:
-        parsed = parse_obd_csv(csv_text, filename=filename or "uploaded.csv")
+        parsed = parse_obd_csv(csv_text, filename=filename or "uploaded.csv", allow_path=False)
         if parsed.get("error"):
             raise ValueError(parsed["error"])
         if not parsed.get("rows"):

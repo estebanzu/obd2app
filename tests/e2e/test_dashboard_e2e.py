@@ -128,3 +128,15 @@ def test_ev_simulator_e2e(server_url, page):
 
     pg.click("#btnDisconnect")
     assert not errors, errors
+
+
+def test_pwa_manifest_and_service_worker_e2e(server_url, page):
+    pg, errors = page
+    pg.goto(server_url)
+    manifest_href = pg.locator('link[rel="manifest"]').get_attribute("href")
+    assert manifest_href == "/manifest.webmanifest"
+    sw_ready = pg.evaluate(
+        "async () => { const reg = await navigator.serviceWorker.ready; return reg.active ? reg.scope : ''; }"
+    )
+    assert sw_ready.startswith(server_url)
+    assert not errors, errors

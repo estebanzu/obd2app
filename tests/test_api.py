@@ -110,3 +110,51 @@ def test_profiles_crud_and_ai_without_key(client, monkeypatch):
     r = client.post("/api/diagnose", json={"vehicle": {"make": "Ford"}, "symptoms": "rough idle"})
     assert r.status_code == 502
     assert "GEMINI_API_KEY" in r.json()["detail"]
+
+
+def test_security_hardening_and_ev_autoscan(client, tmp_path, monkeypatch):
+    # 1. CSV upload must not read arbitrary local files by path
+    secret_file = tmp_path / "secret.csv"
+    secret_file.write_text("RPM,Coolant\n900,88\n", encoding="utf-8")
+    r = client.post("/api/testdata/upload", json={"csv_text": str(secret_file)})
+    assert r.status_code == 400
+
+    # 2. Settings model validation rejects newline injection
+    r = client.post("/api/settings", json={"model": "gemini-2.5-flash\nINJECTED=1"})
+    assert r.status_code == 400
+    r = client.post("/api/settings", json={"model": "gemini-2.5-flash"})
+    assert r.status_code == 200
+    assert r.json()["model"] == "gemini-2.5-flash"
+
+    # 3. Diagnose auto-scans when connected in real "ev" mode
+    called = {"scan": 0}
+    fake_snap = {"vehicle_type": "EV", "stored_dtcs": [{"code": "P0A7F", "description": "Pack"}], "live_pids": {}}
+    monkeypatch.setattr(app_mod.service, "mode", "ev")
+    monkeypatch.setattr(app_mod.service, "full_scan", lambda: (called.__setitem__("scan", called["scan"] + 1) or fake_snap))
+    monkeypatch.setattr(app_mod.ai, "diagnose", lambda *a, **kw: "## 1. Summary\nEV test ok.")
+    r = client.post("/api/diagnose", json={"vehicle": {"make": "Hyundai"}, "use_enrichment": False})
+    assert r.status_code == 200
+    assert called["scan"] == 1
+    assert r.json()["snapshot"]["vehicle_type"] == "EV"
+
+
+def test_pwa_assets_and_headers(client):
+    r = client.get("/manifest.webmanifest")
+    assert r.status_code == 200
+    assert "application/manifest+json" in r.headers["content-type"]
+    manifest = r.json()
+    assert manifest["start_url"] == "/"
+    assert manifest["display"] == "standalone"
+    assert len(manifest["icons"]) >= 3
+
+    r = client.get("/sw.js")
+    assert r.status_code == 200
+    assert "javascript" in r.headers["content-type"]
+    assert r.headers.get("service-worker-allowed") == "/"
+    assert "no-cache" in r.headers.get("cache-control", "")
+    assert "/api/" in r.text
+
+    for icon in ("/static/icons/icon.svg", "/static/icons/icon-192.png", "/static/icons/icon-512.png",
+                 "/static/icons/icon-maskable-512.png", "/static/icons/apple-touch-icon.png"):
+        ir = client.get(icon)
+        assert ir.status_code == 200 and len(ir.content) > 100

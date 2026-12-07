@@ -11,8 +11,6 @@ excluded from the normal unit/API test run (``-m "not llm_eval"``).
 """
 from __future__ import annotations
 
-import os
-
 import pytest
 
 from ai_service import ai

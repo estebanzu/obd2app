@@ -7,3 +7,5 @@ __pycache__/
 sessions.json
 sessions.tmp
 sessions.corrupt.json
+test_data/cache/
+test_data/external/
