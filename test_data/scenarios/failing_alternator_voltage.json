@@ -1,0 +1,60 @@
+{
+  "id": "failing_alternator_voltage",
+  "name": "Failing Alternator / Low Charging Voltage",
+  "description": "Control-module voltage falls from 14.1 V to 11.4 V as the alternator overheats, with random module sensor glitches caused by low supply voltage. P0562 is stored.",
+  "vehicle": {
+    "year": "2016",
+    "make": "Ford",
+    "model": "Transit 250",
+    "engine": "3.7L V6",
+    "mileage": "212,400 km"
+  },
+  "symptoms": "Battery warning lamp flickers at idle. Headlights dim at stops, radio resets, and several warning lights flash at once. Starts slowly after sitting overnight. No belt squeal.",
+  "dtcs": {
+    "stored": [
+      {"code": "P0562", "description": "System Voltage Low"}
+    ],
+    "pending": [
+      {"code": "U0140", "description": "Lost Communication With Body Control Module"}
+    ]
+  },
+  "freeze_frame": {
+    "dtc": {"code": "P0562", "description": "System Voltage Low"},
+    "data": {
+      "DTC_RPM": {"value": 806, "unit": "rpm"},
+      "DTC_SPEED": {"value": 0, "unit": "km/h"},
+      "DTC_COOLANT_TEMP": {"value": 94, "unit": "°C"},
+      "DTC_ENGINE_LOAD": {"value": 24.0, "unit": "%"},
+      "DTC_SHORT_FUEL_TRIM_1": {"value": 2.4, "unit": "%"},
+      "DTC_LONG_FUEL_TRIM_1": {"value": 1.1, "unit": "%"},
+      "DTC_MAF": {"value": 2.9, "unit": "g/s"},
+      "DTC_INTAKE_PRESSURE": {"value": 36, "unit": "kPa"},
+      "DTC_THROTTLE_POS": {"value": 3.6, "unit": "%"},
+      "DTC_CONTROL_MODULE_VOLTAGE": {"value": 11.8, "unit": "V"}
+    }
+  },
+  "timeline": {
+    "interval_ms": 800,
+    "rows": [
+      {"t": 0.0, "rpm": 792, "coolant_temp": 92.0, "stft_b1": 2.1, "ltft_b1": 1.0, "maf": 2.88, "map": 35.0, "throttle": 3.5, "voltage": 14.12, "speed": 0, "engine_load": 22.0, "intake_temp": 36.0},
+      {"t": 0.8, "rpm": 805, "coolant_temp": 92.2, "stft_b1": 2.4, "ltft_b1": 1.2, "maf": 2.91, "map": 35.4, "throttle": 3.6, "voltage": 14.08, "speed": 0, "engine_load": 22.4, "intake_temp": 36.1},
+      {"t": 1.6, "rpm": 799, "coolant_temp": 92.4, "stft_b1": 2.0, "ltft_b1": 1.2, "maf": 2.89, "map": 35.2, "throttle": 3.5, "voltage": 14.03, "speed": 0, "engine_load": 22.1, "intake_temp": 36.2},
+      {"t": 2.4, "rpm": 812, "coolant_temp": 92.6, "stft_b1": 2.6, "ltft_b1": 1.3, "maf": 2.94, "map": 35.6, "throttle": 3.7, "voltage": 13.95, "speed": 0, "engine_load": 22.8, "intake_temp": 36.3},
+      {"t": 3.2, "rpm": 786, "coolant_temp": 92.9, "stft_b1": 3.1, "ltft_b1": 1.4, "maf": 2.84, "map": 34.8, "throttle": 3.4, "voltage": 13.82, "speed": 0, "engine_load": 21.8, "intake_temp": 36.4},
+      {"t": 4.0, "rpm": 801, "coolant_temp": 93.1, "stft_b1": 2.2, "ltft_b1": 1.5, "maf": 2.90, "map": 35.3, "throttle": 3.6, "voltage": 13.66, "speed": 0, "engine_load": 22.3, "intake_temp": 36.5},
+      {"t": 4.8, "rpm": 0, "coolant_temp": -40.0, "stft_b1": 0.0, "ltft_b1": 1.5, "maf": 0.0, "map": 0.0, "throttle": 99.6, "voltage": 13.41, "speed": 0, "engine_load": 0.0, "intake_temp": 36.5, "note": "glitch: module brown-out corrupts frame"},
+      {"t": 5.6, "rpm": 808, "coolant_temp": 93.3, "stft_b1": 3.4, "ltft_b1": 1.6, "maf": 2.92, "map": 35.5, "throttle": 3.7, "voltage": 13.18, "speed": 0, "engine_load": 22.6, "intake_temp": 36.6},
+      {"t": 6.4, "rpm": 795, "coolant_temp": 93.4, "stft_b1": 4.1, "ltft_b1": 1.7, "maf": 2.86, "map": 35.0, "throttle": 3.5, "voltage": 12.94, "speed": 0, "engine_load": 22.0, "intake_temp": 36.6},
+      {"t": 7.2, "rpm": 1600, "coolant_temp": 93.5, "stft_b1": 3.8, "ltft_b1": 1.8, "maf": 7.8, "map": 43.0, "throttle": 18.0, "voltage": 12.72, "speed": 24, "engine_load": 34.0, "intake_temp": 36.7},
+      {"t": 8.0, "rpm": 1810, "coolant_temp": 93.6, "stft_b1": 4.6, "ltft_b1": 1.9, "maf": 9.4, "map": 47.0, "throttle": 21.0, "voltage": 12.55, "speed": 41, "engine_load": 39.0, "intake_temp": 36.8},
+      {"t": 8.8, "rpm": 2240, "coolant_temp": 93.7, "stft_b1": 5.2, "ltft_b1": 2.0, "maf": 13.1, "map": 56.0, "throttle": 30.0, "voltage": 12.31, "speed": 62, "engine_load": 48.0, "intake_temp": 36.9},
+      {"t": 9.6, "rpm": 0, "coolant_temp": 93.7, "stft_b1": 5.2, "ltft_b1": 2.0, "maf": 0.0, "map": 12.0, "throttle": 0.0, "voltage": 12.08, "speed": 61, "engine_load": 0.0, "intake_temp": 36.9, "note": "glitch: ECU reset under load"},
+      {"t": 10.4, "rpm": 2180, "coolant_temp": 93.8, "stft_b1": 6.0, "ltft_b1": 2.1, "maf": 12.7, "map": 55.0, "throttle": 29.0, "voltage": 11.94, "speed": 60, "engine_load": 47.0, "intake_temp": 37.0},
+      {"t": 11.2, "rpm": 1980, "coolant_temp": 93.8, "stft_b1": 6.4, "ltft_b1": 2.2, "maf": 11.2, "map": 50.0, "throttle": 24.0, "voltage": 11.81, "speed": 52, "engine_load": 42.0, "intake_temp": 37.0},
+      {"t": 12.0, "rpm": 920, "coolant_temp": 93.8, "stft_b1": 7.1, "ltft_b1": 2.3, "maf": 3.6, "map": 37.0, "throttle": 5.0, "voltage": 11.66, "speed": 18, "engine_load": 26.0, "intake_temp": 37.1},
+      {"t": 12.8, "rpm": 802, "coolant_temp": 93.8, "stft_b1": 7.8, "ltft_b1": 2.4, "maf": 2.95, "map": 35.5, "throttle": 3.7, "voltage": 11.52, "speed": 0, "engine_load": 23.0, "intake_temp": 37.1},
+      {"t": 13.6, "rpm": 780, "coolant_temp": -40.0, "stft_b1": 8.5, "ltft_b1": 2.5, "maf": 2.80, "map": 34.9, "throttle": 140.0, "voltage": 11.40, "speed": 0, "engine_load": 22.0, "intake_temp": 37.2, "note": "glitch: sensor bus errors at 11.4 V"}
+    ]
+  },
+  "expected_keywords": ["alternator", "charging", "battery", "voltage", "P0562"]
+}

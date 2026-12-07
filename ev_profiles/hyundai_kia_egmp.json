@@ -1,0 +1,47 @@
+{
+  "id": "hyundai_kia_egmp",
+  "name": "Hyundai Ioniq 5 / Ioniq 6 / Kia EV6 / Genesis GV60 (E-GMP 800 V)",
+  "make": "Hyundai / Kia / Genesis",
+  "models": ["Ioniq 5 2022+", "Ioniq 6 2023+", "Kia EV6 2022+", "Kia EV9 (partial)", "Genesis GV60"],
+  "confidence": "community-documented (verify SOH)",
+  "notes": "E-GMP BMS keeps the HKMC 220101 layout (SOC, current, voltage, temps, min/max cell). Cell blocks 0102-0104 and 010A-010C give up to 192 cells (58 kWh packs report 144). The SOH formula from 220105 varies by software version - verify against a known value.",
+  "adapter_notes": "800 V packs report ~600-800 V. A quality adapter (OBDLink, Vgate vLinker) is recommended for the long multi-frame replies.",
+  "protocol": "6",
+  "current_sign": 1,
+  "nominal": {"cells": 192, "capacity_kwh": 77.4, "capacity_ah": 111, "voltage_max": 830},
+  "requests": [
+    {"id": "bms_0101", "type": "uds", "header": "7E4", "response": "7EC", "request": "220101", "skip": 3, "poll": "live",
+     "signals": [
+       {"key": "soc", "role": "soc", "label": "SOC (BMS)", "unit": "%", "formula": "E/2"},
+       {"key": "max_regen_kw", "label": "Available Charge/Regen Power", "unit": "kW", "formula": "((F<<8)+G)/100"},
+       {"key": "max_discharge_kw", "label": "Available Discharge Power", "unit": "kW", "formula": "((H<<8)+I)/100"},
+       {"key": "pack_current", "role": "pack_current", "unit": "A", "formula": "((Signed(K)*256)+L)/10"},
+       {"key": "pack_voltage", "role": "pack_voltage", "unit": "V", "formula": "((M<<8)+N)/10"},
+       {"key": "batt_temp_max", "role": "batt_temp_max", "unit": "°C", "formula": "Signed(O)"},
+       {"key": "batt_temp_min", "role": "batt_temp_min", "unit": "°C", "formula": "Signed(P)"},
+       {"key": "cell_v_max", "role": "cell_v_max", "unit": "V", "formula": "X/50"},
+       {"key": "cell_v_max_no", "label": "Max Cell Voltage #", "unit": "", "formula": "Y"},
+       {"key": "cell_v_min", "role": "cell_v_min", "unit": "V", "formula": "Z/50"},
+       {"key": "cell_v_min_no", "label": "Min Cell Voltage #", "unit": "", "formula": "AA"},
+       {"key": "cum_charged_kwh", "label": "Cumulative Energy Charged", "unit": "kWh", "formula": "((AQ<<24)+(AR<<16)+(AS<<8)+AT)/10"},
+       {"key": "cum_discharged_kwh", "label": "Cumulative Energy Discharged", "unit": "kWh", "formula": "((AU<<24)+(AV<<16)+(AW<<8)+AX)/10"}
+     ]},
+    {"id": "bms_0105", "type": "uds", "header": "7E4", "response": "7EC", "request": "220105", "skip": 3, "poll": "live",
+     "signals": [
+       {"key": "soh", "role": "soh", "unit": "%", "formula": "((AB<<8)+AC)/10"},
+       {"key": "soc_display", "role": "soc_display", "unit": "%", "formula": "AF/2"}
+     ]},
+    {"id": "cells_001_032", "type": "uds", "header": "7E4", "response": "7EC", "request": "220102", "skip": 3, "poll": "scan", "cells": {"count": 32, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_033_064", "type": "uds", "header": "7E4", "response": "7EC", "request": "220103", "skip": 3, "poll": "scan", "cells": {"count": 32, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_065_096", "type": "uds", "header": "7E4", "response": "7EC", "request": "220104", "skip": 3, "poll": "scan", "cells": {"count": 32, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_097_128", "type": "uds", "header": "7E4", "response": "7EC", "request": "22010A", "skip": 3, "poll": "scan", "cells": {"count": 32, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_129_160", "type": "uds", "header": "7E4", "response": "7EC", "request": "22010B", "skip": 3, "poll": "scan", "cells": {"count": 32, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_161_192", "type": "uds", "header": "7E4", "response": "7EC", "request": "22010C", "skip": 3, "poll": "scan", "cells": {"count": 32, "bytes": 1, "formula": "A/50"}},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live", "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [
+    {"name": "BMS", "header": "7E4", "response": "7EC"},
+    {"name": "VCU", "header": "7E2", "response": "7EA"}
+  ],
+  "generic_dtc": true
+}

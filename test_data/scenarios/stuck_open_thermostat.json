@@ -1,0 +1,56 @@
+{
+  "id": "stuck_open_thermostat",
+  "name": "Stuck-Open Thermostat (P0128)",
+  "description": "Coolant temperature rises very slowly and plateaus at 62 °C after 15 minutes of runtime instead of reaching ~90 °C. The PCM runs rich because it thinks the engine is still cold.",
+  "vehicle": {
+    "year": "2013",
+    "make": "Toyota",
+    "model": "Camry",
+    "engine": "2.5L 2AR-FE",
+    "mileage": "186,700 km"
+  },
+  "symptoms": "Heater blows only lukewarm air, especially at idle. Fuel economy dropped about 15%. Temperature gauge never reaches the middle. No overheating; coolant level is correct.",
+  "dtcs": {
+    "stored": [
+      {"code": "P0128", "description": "Coolant Thermostat (Coolant Temperature Below Thermostat Regulating Temperature)"}
+    ],
+    "pending": []
+  },
+  "freeze_frame": {
+    "dtc": {"code": "P0128", "description": "Coolant Thermostat Below Regulating Temperature"},
+    "data": {
+      "DTC_RPM": {"value": 940, "unit": "rpm"},
+      "DTC_SPEED": {"value": 56, "unit": "km/h"},
+      "DTC_COOLANT_TEMP": {"value": 61, "unit": "°C"},
+      "DTC_ENGINE_LOAD": {"value": 31.0, "unit": "%"},
+      "DTC_SHORT_FUEL_TRIM_1": {"value": -7.8, "unit": "%"},
+      "DTC_LONG_FUEL_TRIM_1": {"value": -9.4, "unit": "%"},
+      "DTC_MAF": {"value": 3.6, "unit": "g/s"},
+      "DTC_INTAKE_PRESSURE": {"value": 38, "unit": "kPa"},
+      "DTC_THROTTLE_POS": {"value": 8.5, "unit": "%"},
+      "DTC_INTAKE_TEMP": {"value": 18, "unit": "°C"}
+    }
+  },
+  "timeline": {
+    "interval_ms": 1000,
+    "rows": [
+      {"t": 0.0, "rpm": 1180, "coolant_temp": 18.0, "stft_b1": -2.1, "ltft_b1": -4.0, "maf": 4.1, "map": 42.0, "throttle": 6.0, "voltage": 14.05, "speed": 0, "engine_load": 28.0, "intake_temp": 18.0, "runtime": 0},
+      {"t": 60.0, "rpm": 960, "coolant_temp": 31.0, "stft_b1": -4.6, "ltft_b1": -5.2, "maf": 3.4, "map": 37.0, "throttle": 4.2, "voltage": 14.10, "speed": 32, "engine_load": 24.0, "intake_temp": 18.5, "runtime": 60},
+      {"t": 120.0, "rpm": 940, "coolant_temp": 41.0, "stft_b1": -6.0, "ltft_b1": -6.1, "maf": 3.3, "map": 36.0, "throttle": 4.0, "voltage": 14.11, "speed": 48, "engine_load": 23.0, "intake_temp": 19.0, "runtime": 120},
+      {"t": 180.0, "rpm": 920, "coolant_temp": 47.5, "stft_b1": -7.2, "ltft_b1": -6.9, "maf": 3.2, "map": 35.5, "throttle": 3.9, "voltage": 14.12, "speed": 55, "engine_load": 22.5, "intake_temp": 19.5, "runtime": 180},
+      {"t": 240.0, "rpm": 910, "coolant_temp": 52.0, "stft_b1": -8.4, "ltft_b1": -7.6, "maf": 3.15, "map": 35.0, "throttle": 3.8, "voltage": 14.12, "speed": 56, "engine_load": 22.0, "intake_temp": 20.0, "runtime": 240},
+      {"t": 300.0, "rpm": 905, "coolant_temp": 55.0, "stft_b1": -9.1, "ltft_b1": -8.2, "maf": 3.10, "map": 34.8, "throttle": 3.8, "voltage": 14.11, "speed": 56, "engine_load": 21.8, "intake_temp": 20.5, "runtime": 300},
+      {"t": 360.0, "rpm": 900, "coolant_temp": 57.5, "stft_b1": -9.8, "ltft_b1": -8.7, "maf": 3.06, "map": 34.6, "throttle": 3.7, "voltage": 14.10, "speed": 57, "engine_load": 21.5, "intake_temp": 21.0, "runtime": 360},
+      {"t": 420.0, "rpm": 898, "coolant_temp": 59.0, "stft_b1": -10.2, "ltft_b1": -9.0, "maf": 3.04, "map": 34.5, "throttle": 3.7, "voltage": 14.09, "speed": 57, "engine_load": 21.2, "intake_temp": 21.5, "runtime": 420},
+      {"t": 480.0, "rpm": 895, "coolant_temp": 60.0, "stft_b1": -10.6, "ltft_b1": -9.2, "maf": 3.02, "map": 34.4, "throttle": 3.6, "voltage": 14.08, "speed": 56, "engine_load": 21.0, "intake_temp": 22.0, "runtime": 480},
+      {"t": 540.0, "rpm": 892, "coolant_temp": 60.8, "stft_b1": -10.9, "ltft_b1": -9.4, "maf": 3.01, "map": 34.3, "throttle": 3.6, "voltage": 14.07, "speed": 56, "engine_load": 20.8, "intake_temp": 22.5, "runtime": 540},
+      {"t": 600.0, "rpm": 890, "coolant_temp": 61.3, "stft_b1": -11.1, "ltft_b1": -9.5, "maf": 3.00, "map": 34.2, "throttle": 3.6, "voltage": 14.06, "speed": 55, "engine_load": 20.7, "intake_temp": 23.0, "runtime": 600},
+      {"t": 660.0, "rpm": 888, "coolant_temp": 61.6, "stft_b1": -11.3, "ltft_b1": -9.6, "maf": 3.00, "map": 34.2, "throttle": 3.5, "voltage": 14.05, "speed": 55, "engine_load": 20.6, "intake_temp": 23.5, "runtime": 660},
+      {"t": 720.0, "rpm": 886, "coolant_temp": 61.8, "stft_b1": -11.4, "ltft_b1": -9.7, "maf": 2.99, "map": 34.1, "throttle": 3.5, "voltage": 14.04, "speed": 55, "engine_load": 20.5, "intake_temp": 24.0, "runtime": 720},
+      {"t": 780.0, "rpm": 885, "coolant_temp": 61.9, "stft_b1": -11.5, "ltft_b1": -9.8, "maf": 2.99, "map": 34.1, "throttle": 3.5, "voltage": 14.03, "speed": 55, "engine_load": 20.5, "intake_temp": 24.5, "runtime": 780},
+      {"t": 840.0, "rpm": 884, "coolant_temp": 62.0, "stft_b1": -11.6, "ltft_b1": -9.8, "maf": 2.98, "map": 34.0, "throttle": 3.5, "voltage": 14.02, "speed": 55, "engine_load": 20.4, "intake_temp": 25.0, "runtime": 840},
+      {"t": 900.0, "rpm": 883, "coolant_temp": 62.0, "stft_b1": -11.6, "ltft_b1": -9.9, "maf": 2.98, "map": 34.0, "throttle": 3.5, "voltage": 14.01, "speed": 55, "engine_load": 20.4, "intake_temp": 25.5, "runtime": 900}
+    ]
+  },
+  "expected_keywords": ["thermostat", "coolant", "temperature", "P0128", "regulating"]
+}

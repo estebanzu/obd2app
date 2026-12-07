@@ -1,0 +1,26 @@
+{
+  "id": "generic_ev",
+  "name": "Generic EV / Unknown model (standard OBD-II only)",
+  "make": "Any",
+  "models": ["Any EV that answers standard Mode 01 / 03"],
+  "confidence": "SAE J1979 standard",
+  "notes": "Uses only standardised OBD-II PIDs (Mode 01 PID 5B hybrid/EV battery remaining life, module voltage, speed, ambient temp, odometer) plus Mode 03/07 codes. Many EVs answer few or none of these - use the Raw Console and a custom profile for manufacturer data.",
+  "adapter_notes": "Any ELM327.",
+  "protocol": "0",
+  "nominal": {"cells": 96, "capacity_kwh": 60, "capacity_ah": 170, "voltage_max": 450},
+  "requests": [
+    {"id": "pid_5b", "type": "uds", "header": "7DF", "request": "015B", "skip": 2, "poll": "live",
+     "signals": [{"key": "soh", "role": "soh", "label": "HV Battery Remaining Life (PID 5B)", "unit": "%", "formula": "A*100/255", "decimals": 1}]},
+    {"id": "pid_42", "type": "uds", "header": "7DF", "request": "0142", "skip": 2, "poll": "live",
+     "signals": [{"key": "module_voltage", "label": "Control Module Voltage", "unit": "V", "formula": "((A<<8)+B)/1000"}]},
+    {"id": "pid_0d", "type": "uds", "header": "7DF", "request": "010D", "skip": 2, "poll": "live",
+     "signals": [{"key": "speed", "label": "Vehicle Speed", "unit": "km/h", "formula": "A"}]},
+    {"id": "pid_46", "type": "uds", "header": "7DF", "request": "0146", "skip": 2, "poll": "scan",
+     "signals": [{"key": "ambient", "label": "Ambient Air Temp", "unit": "°C", "formula": "A-40"}]},
+    {"id": "pid_a6", "type": "uds", "header": "7DF", "request": "01A6", "skip": 2, "poll": "scan",
+     "signals": [{"key": "odometer", "label": "Odometer", "unit": "km", "formula": "((A<<24)+(B<<16)+(C<<8)+D)/10"}]},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live", "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [],
+  "generic_dtc": true
+}

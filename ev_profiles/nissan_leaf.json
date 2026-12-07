@@ -1,0 +1,35 @@
+{
+  "id": "nissan_leaf",
+  "name": "Nissan Leaf (ZE0 / AZE0 / ZE1, 24-62 kWh)",
+  "make": "Nissan",
+  "models": ["Leaf 2011-2017", "Leaf 2018+ (40 kWh)", "Leaf e+ (62 kWh)"],
+  "confidence": "community-documented (LeafSpy-derived, verify)",
+  "notes": "Talks to the Li-ion Battery Controller (LBC) at 79B -> 7BB with custom ISO-TP flow control. Group 1 = current/voltage/SOC/SOH, group 2 = 96 cell voltages, group 4 = pack temperature sensors. Byte offsets can shift between generations - check the raw hex in Scan Results if values look wrong.",
+  "adapter_notes": "Requires an adapter that supports ATFCSH/ATFCSD/ATFCSM (custom flow control). Many cheap v2.1 clones do NOT - if you only get the first frame, use an OBDLink or genuine-chip adapter.",
+  "protocol": "6",
+  "current_sign": 1,
+  "nominal": {"cells": 96, "capacity_kwh": 40, "capacity_ah": 115, "voltage_max": 404},
+  "requests": [
+    {"id": "lbc_group1", "type": "uds", "header": "79B", "response": "7BB", "fc_header": "79B", "request": "2101", "skip": 2, "poll": "live",
+     "signals": [
+       {"key": "pack_current", "role": "pack_current", "unit": "A", "formula": "int32((C<<24)+(D<<16)+(E<<8)+F)/1024", "decimals": 2},
+       {"key": "pack_voltage", "role": "pack_voltage", "unit": "V", "formula": "((U<<8)+V)/100"},
+       {"key": "soh", "role": "soh", "unit": "%", "formula": "((AC<<8)+AD)/100"},
+       {"key": "soc", "role": "soc", "label": "SOC (LBC)", "unit": "%", "formula": "((AF<<16)+(AG<<8)+AH)/10000", "decimals": 1},
+       {"key": "capacity_ah", "label": "Battery Capacity (Ahr)", "unit": "Ah", "formula": "((AI<<16)+(AJ<<8)+AK)/10000", "decimals": 2}
+     ]},
+    {"id": "lbc_group4", "type": "uds", "header": "79B", "response": "7BB", "fc_header": "79B", "request": "2104", "skip": 2, "poll": "live",
+     "signals": [
+       {"key": "batt_temp_max", "role": "batt_temp_max", "unit": "°C", "formula": "max(Signed(C), Signed(F), Signed(L))"},
+       {"key": "batt_temp_min", "role": "batt_temp_min", "unit": "°C", "formula": "min(Signed(C), Signed(F), Signed(L))"},
+       {"key": "temp_sensor_1", "label": "Pack Temp Sensor 1", "unit": "°C", "formula": "Signed(C)"},
+       {"key": "temp_sensor_2", "label": "Pack Temp Sensor 2", "unit": "°C", "formula": "Signed(F)"},
+       {"key": "temp_sensor_4", "label": "Pack Temp Sensor 4", "unit": "°C", "formula": "Signed(L)"}
+     ]},
+    {"id": "lbc_cells", "type": "uds", "header": "79B", "response": "7BB", "fc_header": "79B", "request": "2102", "skip": 2, "poll": "scan", "timeout": 5,
+     "cells": {"count": 96, "offset": 0, "bytes": 2, "formula": "((A<<8)+B)/1000"}},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live", "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [],
+  "generic_dtc": true
+}

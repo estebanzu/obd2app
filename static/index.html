@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI OBD2 Diagnostic</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23ff6a1a'/%3E%3Cpath d='M12 14l4-4M5 18a8 8 0 1 1 14 0' stroke='white' stroke-width='2.2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+:root{
+  --bg:#0b0e13; --panel:#121720; --panel2:#171d28; --line:#232b3a; --text:#e6ebf2; --muted:#8a96a8;
+  --accent:#ff6a1a; --accent2:#ffa041; --ok:#2fd27a; --warn:#ffc53d; --bad:#ff4d4f; --info:#3fa9ff;
+  --mono:"Cascadia Mono","Consolas","SFMono-Regular",Menlo,monospace;
+  --sans:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font:14px/1.45 var(--sans)}
+body{background:radial-gradient(1200px 600px at 80% -10%,#1b1410 0%,transparent 60%),var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+a{color:var(--accent2)}
+/* ---------- header ---------- */
+header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:14px;padding:10px 18px;
+  background:rgba(11,14,19,.92);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;letter-spacing:.3px;font-size:16px}
+.brand .logo{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),#b8360a);box-shadow:0 0 18px rgba(255,106,26,.35)}
+.brand small{color:var(--muted);font-weight:500}
+.spacer{flex:1}
+.pill{display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;border:1px solid var(--line);
+  background:var(--panel);font-size:12.5px;color:var(--muted);max-width:520px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dot{width:9px;height:9px;border-radius:50%;background:#555;flex:none}
+.dot.on{background:var(--ok);box-shadow:0 0 10px var(--ok)}
+.dot.sim{background:var(--info);box-shadow:0 0 10px var(--info)}
+.dot.raw{background:var(--warn);box-shadow:0 0 10px var(--warn)}
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:9px;
+  border:1px solid var(--line);background:var(--panel2);cursor:pointer;transition:.15s;white-space:nowrap}
+.btn:hover:not(:disabled){border-color:#3a465b;background:#1d2533}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn.primary{background:linear-gradient(180deg,var(--accent),#e2540c);border-color:#ff7f3a;color:#fff;font-weight:600}
+.btn.primary:hover:not(:disabled){filter:brightness(1.1)}
+.btn.ai{background:linear-gradient(135deg,#7b4dff,#3fa9ff);border-color:#8c6bff;color:#fff;font-weight:600}
+.btn.danger{border-color:#5a2526;color:#ff8a8b}
+.btn.danger:hover:not(:disabled){background:#2a1415}
+.btn.sm{padding:5px 10px;font-size:12.5px}
+.btn.icon{padding:7px 10px}
+/* ---------- layout ---------- */
+.wrap{display:grid;grid-template-columns:330px 1fr;gap:16px;padding:16px 18px 90px;max-width:1700px;margin:0 auto}
+@media (max-width:1000px){.wrap{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,var(--panel),#0f141c);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card+.card{margin-top:16px}
+.card h2{margin:0 0 12px;font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:8px}
+.card h2 .tag{margin-left:auto;text-transform:none;letter-spacing:0}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px}
+input[type=text],input[type=password],select,textarea{width:100%;background:#0c1017;border:1px solid var(--line);border-radius:8px;padding:8px 10px;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--accent)}
+textarea{resize:vertical;min-height:84px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{min-width:0}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid2 label{margin-top:6px}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:10px;
+  background:#0c1017;border:1px dashed #2b3547}
+.switch b{font-size:13px}.switch span{display:block;font-size:11.5px;color:var(--muted)}
+.toggle{position:relative;width:44px;height:24px;flex:none}
+.toggle input{opacity:0;width:0;height:0}
+.toggle i{position:absolute;inset:0;background:#2a3344;border-radius:99px;cursor:pointer;transition:.2s}
+.toggle i:before{content:"";position:absolute;width:18px;height:18px;left:3px;top:3px;background:#fff;border-radius:50%;transition:.2s}
+.toggle input:checked+i{background:var(--info)}
+.toggle input:checked+i:before{transform:translateX(20px)}
+.hint{font-size:11.5px;color:var(--muted);margin-top:8px}
+/* ---------- gauges ---------- */
+.gauges{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+.gauge{position:relative;background:#0c1017;border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;overflow:hidden}
+.gauge .t{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gauge svg.arc{display:block;width:100%;height:84px}
+.gauge .v{position:absolute;left:0;right:0;top:62px;text-align:center;font:700 24px var(--mono)}
+.gauge .u{font-size:12px;color:var(--muted);font-weight:500;margin-left:3px}
+.gauge svg.spark{display:block;width:100%;height:26px;margin-top:6px}
+.gauge .minmax{display:flex;justify-content:space-between;font:10.5px var(--mono);color:var(--muted);margin-top:2px}
+.gauge.stale .v{color:#556}
+/* ---------- vehicle type tabs & EV ---------- */
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#0c1017;border:1px solid var(--line);border-radius:10px;padding:3px;margin-bottom:8px}
+.seg button{border:0;background:transparent;color:var(--muted);padding:6px 8px;border-radius:7px;cursor:pointer;font-weight:600;font-size:12.5px;transition:.15s}
+.seg button.active{background:var(--panel2);color:#fff;box-shadow:inset 0 0 0 1px #3a465b}
+.seg button.active.ev{background:linear-gradient(135deg,#0d3b2e,#102a43);color:#6fe3a2;box-shadow:inset 0 0 0 1px #1f6b52}
+.ev-note{margin-top:8px;padding:8px 10px;border-radius:9px;background:#0c141d;border:1px solid #1f334a;font-size:11.5px;color:#b8c7dc;line-height:1.45}
+.ev-note .warn{color:var(--warn);display:block;margin-top:4px}
+.cells-wrap{grid-column:1 / -1}
+.cell-stats{display:flex;flex-wrap:wrap;gap:12px;font:12px var(--mono);color:var(--muted);margin-bottom:8px}
+.cell-stats b{color:#fff}
+.cell-svg{display:block;width:100%;height:145px;background:#080b10;border:1px solid var(--line);border-radius:8px}
+details.raw-hex{margin-top:10px;border:1px solid var(--line);border-radius:10px;background:#0c1017;padding:8px 12px}
+details.raw-hex summary{cursor:pointer;font-size:12px;color:var(--muted);font-weight:600}
+details.raw-hex pre{margin:8px 0 0;font:11.5px/1.45 var(--mono);color:#9fb2cc;max-height:220px;overflow:auto;white-space:pre-wrap}
+/* ---------- actions ---------- */
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+/* ---------- results ---------- */
+.results{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:1250px){.results{grid-template-columns:1fr}}
+.sub{background:#0c1017;border:1px solid var(--line);border-radius:12px;padding:12px}
+.sub h3{margin:0 0 8px;font-size:12.5px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
+.dtc{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border-radius:9px;background:var(--panel2);border-left:3px solid var(--bad);margin-bottom:6px}
+.dtc.pending{border-left-color:var(--warn)}
+.dtc code{font:700 14px var(--mono);color:#fff;background:#2a1415;padding:2px 7px;border-radius:5px}
+.dtc.pending code{background:#2b2410}
+.empty{color:var(--muted);font-size:13px;padding:6px 2px}
+.badge{display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:#1d2533;color:var(--muted);border:1px solid var(--line)}
+.badge.red{background:#2a1415;color:#ff8a8b;border-color:#5a2526}
+.badge.green{background:#10261a;color:#6fe3a2;border-color:#1f4d33}
+table.kv{width:100%;border-collapse:collapse;font-size:12.5px}
+table.kv td{padding:5px 6px;border-bottom:1px solid #1a212d}
+table.kv td:last-child{text-align:right;font-family:var(--mono)}
+.scroll{max-height:290px;overflow:auto}
+/* ---------- AI ---------- */
+.ai-out{min-height:120px}
+.md{line-height:1.6}
+.md h1,.md h2,.md h3,.md h4{margin:18px 0 8px;line-height:1.3;color:#fff;text-transform:none;letter-spacing:0}
+.md h2{font-size:17px;border-bottom:1px solid var(--line);padding-bottom:6px;color:var(--accent2)}
+.md h3{font-size:15px}.md h1{font-size:20px}
+.md p{margin:8px 0}
+.md ul,.md ol{margin:6px 0;padding-left:22px}
+.md li{margin:3px 0}
+.md code{font:12.5px var(--mono);background:#1a2130;padding:1px 6px;border-radius:5px;color:#ffd2b0}
+.md pre{background:#0a0d12;border:1px solid var(--line);border-radius:9px;padding:10px 12px;overflow:auto}
+.md pre code{background:none;padding:0;color:#d8e1ee}
+.md table{border-collapse:collapse;width:100%;margin:10px 0;font-size:13px}
+.md th,.md td{border:1px solid var(--line);padding:6px 9px;text-align:left;vertical-align:top}
+.md th{background:#1a2130}
+.md blockquote{margin:8px 0;padding:6px 12px;border-left:3px solid var(--warn);background:#1a1710;border-radius:0 8px 8px 0}
+.md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+.md strong{color:#fff}
+.chat{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.msgs{display:flex;flex-direction:column;gap:10px;max-height:520px;overflow:auto;padding-right:4px}
+.msg{padding:10px 13px;border-radius:12px;max-width:92%}
+.msg.user{align-self:flex-end;background:#25314a;border:1px solid #33456a;white-space:pre-wrap}
+.msg.model{align-self:flex-start;background:#0c1017;border:1px solid var(--line)}
+.chatbar{display:flex;gap:8px;margin-top:10px}
+.chatbar textarea{min-height:44px;height:44px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{font-size:12px;padding:4px 10px;border-radius:99px;border:1px solid var(--line);background:#0c1017;cursor:pointer;color:var(--muted)}
+.chip:hover{color:var(--text);border-color:#3a465b}
+.spinner{width:16px;height:16px;border:2px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+.thinking{display:flex;align-items:center;gap:10px;color:var(--muted);padding:14px}
+/* ---------- console drawer ---------- */
+.drawer{position:fixed;left:0;right:0;bottom:0;z-index:30;background:#07090d;border-top:1px solid #2b3547;
+  transform:translateY(calc(100% - 38px));transition:transform .25s ease;box-shadow:0 -10px 30px rgba(0,0,0,.5)}
+.drawer.open{transform:none}
+.drawer .bar{height:38px;display:flex;align-items:center;gap:10px;padding:0 16px;cursor:pointer;user-select:none;font:600 12.5px var(--mono);color:var(--accent2)}
+.drawer .bar span.h{color:var(--muted);font-weight:400}
+.term{height:300px;overflow:auto;padding:8px 16px;font:12.5px/1.5 var(--mono);color:#b9f5c8;white-space:pre-wrap}
+.term .c{color:var(--accent2)}.term .e{color:#ff8a8b}.term .i{color:var(--muted)}
+.termbar{display:flex;gap:8px;padding:8px 16px 12px;border-top:1px solid #161c26}
+.termbar input{font-family:var(--mono);background:#0c1017}
+.quick{display:flex;flex-wrap:wrap;gap:6px;padding:0 16px 10px}
+.quick .chip{font-family:var(--mono)}
+/* ---------- modals ---------- */
+.modal{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(0,0,0,.6);backdrop-filter:blur(3px)}
+.modal.show{display:grid}
+.modal .box{width:min(560px,92vw);max-height:86vh;overflow:auto;background:var(--panel);border:1px solid #2b3547;border-radius:14px;padding:18px 20px;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.modal h3{margin:0 0 6px;font-size:17px}
+.modal .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+.hist{display:flex;flex-direction:column;gap:8px}
+.hist .item{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#0c1017;cursor:pointer;display:flex;gap:10px;align-items:center}
+.hist .item:hover{border-color:#3a465b}
+.hist .item .meta{flex:1;min-width:0}
+.hist .item .meta div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* ---------- toast ---------- */
+#toasts{position:fixed;right:16px;top:64px;z-index:60;display:flex;flex-direction:column;gap:8px}
+.toast{padding:10px 14px;border-radius:10px;background:var(--panel2);border:1px solid var(--line);border-left:4px solid var(--info);max-width:420px;box-shadow:0 8px 24px rgba(0,0,0,.4);animation:in .2s}
+.toast.err{border-left-color:var(--bad)}.toast.ok{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--warn)}
+@keyframes in{from{opacity:0;transform:translateX(20px)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><div class="logo">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 14l4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></svg>
+  </div>OBD2 <span style="color:var(--accent)">AI</span> Diagnostic <small>· Gemini Mechanic</small></div>
+  <div class="spacer"></div>
+  <div class="pill" id="statusPill"><span class="dot" id="statusDot"></span><span id="statusText">Not connected</span></div>
+  <button class="btn icon" id="btnHistory" title="Diagnostic history">🗂 History</button>
+  <button class="btn icon" id="btnSettings" title="Settings">⚙ Settings</button>
+</header>
+
+<div class="wrap">
+  <!-- ================= SIDEBAR ================= -->
+  <aside>
+    <section class="card">
+      <h2>🔌 Adapter Connection</h2>
+      <div class="seg" id="vtypeSeg">
+        <button type="button" data-vt="ice" class="active">⛽ Gas / Hybrid</button>
+        <button type="button" data-vt="ev">⚡ Electric (EV)</button>
+      </div>
+      <div id="evProfileBox" style="display:none">
+        <label for="evProfile">EV Decoding Profile <span class="badge" id="evConfBadge"></span></label>
+        <div class="row">
+          <select id="evProfile"><option value="">Loading profiles…</option></select>
+          <button class="btn icon" id="btnReloadEv" title="Reload ev_profiles/*.json">⟳</button>
+        </div>
+        <div class="ev-note" id="evNote" style="display:none"></div>
+      </div>
+      <label for="port">COM Port (ELM327)</label>
+      <div class="row">
+        <select id="port"><option value="">Scanning…</option></select>
+        <button class="btn icon" id="btnRefresh" title="Rescan ports">⟳</button>
+      </div>
+      <label for="baud">Baud Rate</label>
+      <select id="baud">
+        <option value="auto">Auto-detect</option>
+        <option value="38400">38400 (most clones)</option>
+        <option value="115200">115200</option>
+      </select>
+      <div class="switch">
+        <div><b>Demo / Simulator Mode</b><span id="simDesc">Fake lean + misfire vehicle for desk testing</span></div>
+        <label class="toggle" style="margin:0"><input type="checkbox" id="simToggle"><i></i></label>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button class="btn primary" id="btnConnect" style="flex:1">Connect</button>
+        <button class="btn" id="btnDisconnect" style="flex:1" disabled>Disconnect</button>
+      </div>
+      <div class="hint" id="connHint">Tip: ELM327 v2.1 clones can take 10–30 s to negotiate the protocol. Turn the ignition ON first.</div>
+    </section>
+
+    <section class="card">
+      <h2>🚗 Vehicle Info</h2>
+      <div class="row">
+        <select id="profileSel"><option value="">— Saved vehicles —</option></select>
+        <button class="btn icon" id="btnSaveProfile" title="Save vehicle profile">💾</button>
+        <button class="btn icon danger" id="btnDelProfile" title="Delete profile">🗑</button>
+      </div>
+      <div class="grid2">
+        <div><label for="vYear">Year</label><input type="text" id="vYear" placeholder="2014"></div>
+        <div><label for="vMake">Make</label><input type="text" id="vMake" placeholder="Ford"></div>
+        <div><label for="vModel">Model</label><input type="text" id="vModel" placeholder="F-150"></div>
+        <div><label for="vEngine">Engine / Trim</label><input type="text" id="vEngine" placeholder="5.0L V8 XLT"></div>
+        <div><label for="vMileage">Mileage</label><input type="text" id="vMileage" placeholder="142,000 mi"></div>
+        <div><label for="vVin">VIN (optional)</label><input type="text" id="vVin" placeholder="1FTFW1…"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>🩺 Driver Symptoms</h2>
+      <textarea id="symptoms" rows="5" placeholder="e.g. Rough idle when cold, hesitation on acceleration, check engine light came on after fill-up, slight hissing from engine bay…"></textarea>
+    </section>
+  </aside>
+
+  <!-- ================= MAIN ================= -->
+  <main>
+    <section class="card">
+      <h2>📈 Live Telemetry <span class="tag badge" id="liveBadge">idle</span></h2>
+      <div class="gauges" id="gauges"></div>
+    </section>
+
+    <section class="card">
+      <div class="actions">
+        <button class="btn primary" id="btnScan" disabled>🔍 Full Diagnostic Scan</button>
+        <button class="btn danger" id="btnClear" disabled>🧹 Clear Codes</button>
+        <button class="btn sm" id="btnExportTxt" disabled title="Download plain-text diagnostic report">📄 Export TXT</button>
+        <button class="btn sm" id="btnExportJson" disabled title="Download raw JSON snapshot">⬇ JSON</button>
+        <div class="spacer"></div>
+        <button class="btn ai" id="btnDiagnose">✨ Diagnose with AI</button>
+      </div>
+    </section>
+
+    <section class="card" id="scanCard">
+      <h2>🧾 Scan Results <span class="tag" id="scanMeta"></span></h2>
+      <div class="results">
+        <div class="sub"><h3>Stored DTCs <span class="badge" id="storedBadge">Mode 03</span></h3><div id="storedList" class="empty">Run a full scan to read codes.</div></div>
+        <div class="sub"><h3>Pending DTCs <span class="badge" id="pendingBadge">Mode 07</span></h3><div id="pendingList" class="empty">—</div></div>
+        <div class="sub" id="freezeCard"><h3 id="freezeTitle">Freeze Frame <span class="badge">Mode 02</span></h3><div id="freezeBox" class="empty">—</div></div>
+        <div class="sub"><h3 id="snapTitle">PID Snapshot <span class="badge" id="snapBadge">Mode 01</span></h3><div id="snapBox" class="empty scroll">—</div></div>
+        <div class="sub cells-wrap" id="cellsCard" style="display:none">
+          <h3>🔋 HV Battery Cell Balance <span class="badge" id="cellsBadge"></span></h3>
+          <div class="cell-stats" id="cellStats"></div>
+          <svg class="cell-svg" id="cellSvg" viewBox="0 0 800 145" preserveAspectRatio="none"></svg>
+        </div>
+      </div>
+      <details class="raw-hex" id="rawHexBox" style="display:none">
+        <summary>Raw ECU Hex Responses (for EV profile debugging)</summary>
+        <pre id="rawHexPre"></pre>
+      </details>
+    </section>
+
+    <section class="card">
+      <h2>🤖 AI Master Technician <span class="tag badge" id="aiBadge">gemini-2.5-flash</span></h2>
+      <div id="aiOut" class="ai-out md"><div class="empty">Fill in vehicle info and symptoms, run a scan (optional — it runs automatically if connected), then click <b>✨ Diagnose with AI</b>.</div></div>
+      <div class="chat" id="chatBox" style="display:none">
+        <h2 style="margin-bottom:8px">💬 Follow-up Questions</h2>
+        <div class="msgs" id="msgs"></div>
+        <div class="chips" id="chips">
+          <span class="chip">How do I test the MAF sensor with a multimeter?</span>
+          <span class="chip">Could a vacuum leak cause these exact fuel trims?</span>
+          <span class="chip">How do I do a DIY smoke test?</span>
+          <span class="chip">What fuel pressure should I see?</span>
+        </div>
+        <div class="chatbar">
+          <textarea id="chatInput" placeholder="Ask a follow-up… (Enter to send, Shift+Enter for newline)"></textarea>
+          <button class="btn ai" id="btnSend">Send</button>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- ================= CONSOLE DRAWER ================= -->
+<div class="drawer" id="drawer">
+  <div class="bar" id="drawerBar">▲ RAW AT / CAN CONSOLE <span class="h">— ELM327 terminal (click to toggle)</span><div class="spacer"></div><span class="h" id="termPort">offline</span></div>
+  <div class="term" id="term"><span class="i">Raw console ready. Connect to an adapter (or Simulator) and send AT / hex commands.
+Examples: ATZ (reset) · ATRV (battery volts) · ATDP (protocol) · ATSH 7E4 (set header) · 220101 (Mode 22 PID)
+Note: ATZ / ATSH change adapter state — reconnect afterwards before running a normal OBD scan.</span>
+</div>
+  <div class="quick" id="quick">
+    <span class="chip">ATZ</span><span class="chip">ATI</span><span class="chip">ATRV</span><span class="chip">ATDP</span>
+    <span class="chip">ATSH 7E0</span><span class="chip">ATSH 7E4</span><span class="chip">0100</span><span class="chip">010C</span>
+    <span class="chip">03</span><span class="chip">0902</span><span class="chip">220101</span>
+  </div>
+  <div class="termbar">
+    <input type="text" id="termInput" placeholder="> ATRV" autocomplete="off" spellcheck="false">
+    <button class="btn primary" id="btnTermSend">Send</button>
+    <button class="btn" id="btnTermClear">Clear</button>
+  </div>
+</div>
+
+<!-- ================= MODALS ================= -->
+<div class="modal" id="mClear"><div class="box">
+  <h3>⚠ Clear Diagnostic Trouble Codes?</h3>
+  <p style="color:var(--muted)">This sends <code>CLEAR_DTC</code> (Mode 04). It will turn off the MIL, erase stored &amp; pending codes and <b>freeze-frame data</b>, and reset all readiness monitors (your car may fail an emissions test until a full drive cycle completes).</p>
+  <p style="color:var(--muted)">Make sure you've captured a scan / AI diagnosis first. Engine should be OFF with ignition ON.</p>
+  <div class="foot"><button class="btn" data-close>Cancel</button><button class="btn danger" id="btnClearConfirm">Yes, clear codes</button></div>
+</div></div>
+
+<div class="modal" id="mSettings"><div class="box">
+  <h3>⚙ Settings</h3>
+  <p style="color:var(--muted);margin-top:0">Your key is saved to the local <code>.env</code> file next to <code>app.py</code> and never leaves this machine except to call the Gemini API. Get one at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>.</p>
+  <label for="apiKey">GEMINI_API_KEY <span id="keyState" class="badge"></span></label>
+  <input type="password" id="apiKey" placeholder="Paste key (leave blank to keep current)" autocomplete="off">
+  <label for="modelName">Model</label>
+  <input type="text" id="modelName" placeholder="gemini-2.5-flash">
+  <div class="foot"><button class="btn" data-close>Close</button><button class="btn primary" id="btnSaveSettings">Save</button></div>
+</div></div>
+
+<div class="modal" id="mHistory"><div class="box" style="width:min(720px,94vw)">
+  <h3>🗂 Diagnostic History</h3>
+  <p style="color:var(--muted);margin-top:0">Stored locally in <code>sessions.json</code>. Click a session to reopen it and continue the chat.</p>
+  <div class="hist" id="histList"></div>
+  <div class="foot"><button class="btn" data-close>Close</button></div>
+</div></div>
+
+<div id="toasts"></div>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const state = { status:{mode:"disconnected"}, es:null, scan:null, sessionId:null, hist:{}, stats:{}, profiles:[], evProfiles:[], vehicleType:"ice", gaugeSet:"ice" };
+
+/* ---------------- helpers ---------------- */
+function toast(msg, type="info", ms=4500){
+  const t = document.createElement("div"); t.className = "toast " + type; t.textContent = msg;
+  $("toasts").appendChild(t); setTimeout(() => t.remove(), ms);
+}
+async function api(path, opts={}){
+  const o = {headers:{"Content-Type":"application/json"}, ...opts};
+  if (o.body && typeof o.body !== "string") o.body = JSON.stringify(o.body);
+  const r = await fetch(path, o);
+  let data; try { data = await r.json(); } catch { data = {}; }
+  if (!r.ok) throw new Error(data.detail || data.error || ("HTTP " + r.status));
+  return data;
+}
+function busy(btn, on, label){
+  if (on){ btn.dataset.label = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span> ' + (label||"Working…"); btn.disabled = true; }
+  else { btn.innerHTML = btn.dataset.label || btn.innerHTML; btn.disabled = false; }
+}
+function openModal(id){ $(id).classList.add("show"); }
+function closeModals(){ document.querySelectorAll(".modal").forEach(m => m.classList.remove("show")); }
+document.querySelectorAll("[data-close]").forEach(b => b.onclick = closeModals);
+document.querySelectorAll(".modal").forEach(m => m.addEventListener("click", e => { if (e.target === m) closeModals(); }));
+document.addEventListener("keydown", e => { if (e.key === "Escape") closeModals(); });
+
+/* ---------------- minimal markdown renderer ---------------- */
+function inline(s){
+  s = esc(s);
+  const codes = [];
+  s = s.replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return "\u0000" + (codes.length-1) + "\u0000"; });
+  s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+       .replace(/__([^_]+)__/g, "<strong>$1</strong>")
+       .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+       .replace(/(^|\W)_([^_\s][^_]*)_(?=\W|$)/g, "$1<em>$2</em>")
+       .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  return s.replace(/\u0000(\d+)\u0000/g, (_, i) => "<code>" + codes[+i] + "</code>");
+}
+function md(src){
+  const lines = String(src || "").replace(/\r/g, "").split("\n");
+  let html = "", i = 0, para = [];
+  const flush = () => { if (para.length){ html += "<p>" + inline(para.join(" ")) + "</p>"; para = []; } };
+  const isTableSep = l => /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/.test(l);
+  const cells = l => l.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map(c => c.trim());
+  while (i < lines.length){
+    const l = lines[i];
+    if (/^\s*```/.test(l)){
+      flush(); const buf = []; i++;
+      while (i < lines.length && !/^\s*```/.test(lines[i])) buf.push(lines[i++]);
+      i++; html += "<pre><code>" + esc(buf.join("\n")) + "</code></pre>"; continue;
+    }
+    if (/^\s*$/.test(l)){ flush(); i++; continue; }
+    let m;
+    if ((m = l.match(/^(#{1,6})\s+(.*)$/))){ flush(); const n = Math.min(m[1].length, 4); html += `<h${n}>${inline(m[2])}</h${n}>`; i++; continue; }
+    if (/^\s*([-*_])\s*\1\s*\1[\s\-*_]*$/.test(l)){ flush(); html += "<hr>"; i++; continue; }
+    if (l.includes("|") && i+1 < lines.length && isTableSep(lines[i+1])){
+      flush(); const head = cells(l); i += 2;
+      html += "<table><thead><tr>" + head.map(c => "<th>" + inline(c) + "</th>").join("") + "</tr></thead><tbody>";
+      while (i < lines.length && lines[i].includes("|") && lines[i].trim()){
+        html += "<tr>" + cells(lines[i]).map(c => "<td>" + inline(c) + "</td>").join("") + "</tr>"; i++;
+      }
+      html += "</tbody></table>"; continue;
+    }
+    if (/^\s*>/.test(l)){
+      flush(); const buf = [];
+      while (i < lines.length && /^\s*>/.test(lines[i])) buf.push(lines[i++].replace(/^\s*>\s?/, ""));
+      html += "<blockquote>" + md(buf.join("\n")) + "</blockquote>"; continue;
+    }
+    if (/^\s*([-*+]|\d+[.)])\s+/.test(l)){
+      flush();
+      const stack = []; // {type, indent}
+      while (i < lines.length){
+        const li = lines[i];
+        const lm = li.match(/^(\s*)([-*+]|\d+[.)])\s+(.*)$/);
+        if (!lm){
+          if (/^\s{2,}\S/.test(li) && stack.length){ html = html.replace(/<\/li>$/, "") + " " + inline(li.trim()) + "</li>"; i++; continue; }
+          break;
+        }
+        const indent = lm[1].replace(/\t/g, "    ").length, type = /\d/.test(lm[2]) ? "ol" : "ul";
+        while (stack.length > 1 && indent < stack[stack.length-1].indent){ html += `</${stack.pop().type}></li>`; }
+        if (!stack.length || indent > stack[stack.length-1].indent){
+          if (stack.length) html = html.replace(/<\/li>$/, "");
+          stack.push({type, indent}); html += `<${type}>`;
+        } else if (stack[stack.length-1].type !== type){
+          html += `</${stack.pop().type}><${type}>`; stack.push({type, indent});
+        }
+        html += "<li>" + inline(lm[3]) + "</li>"; i++;
+      }
+      while (stack.length){ const s = stack.pop(); html += `</${s.type}>` + (stack.length ? "</li>" : ""); }
+      continue;
+    }
+    para.push(l.trim()); i++;
+  }
+  flush();
+  return html;
+}
+
+/* ---------------- gauges ---------------- */
+const ICE_GAUGES = {
+  rpm:{label:"Engine RPM", unit:"rpm", min:0, max:7000, dec:0, color:v => v>6200?"bad":v>5000?"warn":"ok"},
+  coolant_temp:{label:"Coolant Temp", unit:"°C", min:-40, max:130, dec:0, color:v => v>108?"bad":v>100||v<70?"warn":"ok"},
+  stft_b1:{label:"STFT Bank 1", unit:"%", min:-25, max:25, dec:1, center:true, color:v => Math.abs(v)>20?"bad":Math.abs(v)>10?"warn":"ok"},
+  ltft_b1:{label:"LTFT Bank 1", unit:"%", min:-25, max:25, dec:1, center:true, color:v => Math.abs(v)>20?"bad":Math.abs(v)>10?"warn":"ok"},
+  maf:{label:"MAF Airflow", unit:"g/s", min:0, max:250, dec:2, color:() => "info"},
+  map:{label:"Intake Manifold", unit:"kPa", min:0, max:120, dec:0, color:() => "info"},
+  throttle:{label:"Throttle Position", unit:"%", min:0, max:100, dec:1, color:() => "info"},
+  voltage:{label:"Module Voltage", unit:"V", min:8, max:16, dec:2, color:v => v<11.8||v>15.2?"bad":v<12.4?"warn":"ok"},
+};
+const EV_GAUGES = {
+  soc:{label:"State of Charge", unit:"%", min:0, max:100, dec:1, color:v => v<10?"bad":v<20?"warn":"ok"},
+  soh:{label:"State of Health", unit:"%", min:0, max:100, dec:1, color:v => v<70?"bad":v<85?"warn":"ok"},
+  pack_voltage:{label:"HV Pack Voltage", unit:"V", min:200, max:450, dec:1, color:() => "info"},
+  pack_current:{label:"HV Pack Current", unit:"A", min:-250, max:250, dec:1, center:true, color:v => v<0?"ok":v>200?"warn":"info"},
+  power:{label:"Battery Power", unit:"kW", min:-150, max:250, dec:1, center:true, color:v => v<0?"ok":v>180?"warn":"info"},
+  batt_temp_max:{label:"Battery Temp Max", unit:"°C", min:-20, max:60, dec:1, color:v => v>50?"bad":v>42||v<0?"warn":"ok"},
+  batt_temp_min:{label:"Battery Temp Min", unit:"°C", min:-20, max:60, dec:1, color:v => v<-10?"bad":v<0?"warn":"ok"},
+  cell_delta:{label:"Cell Imbalance (Δ)", unit:"mV", min:0, max:150, dec:0, color:v => v>60?"bad":v>25?"warn":"ok"},
+  aux_voltage:{label:"12V Aux Battery", unit:"V", min:8, max:16, dec:2, color:v => v<11.8||v>15.2?"bad":v<12.4?"warn":"ok"},
+};
+const activeGauges = () => state.gaugeSet === "ev" ? EV_GAUGES : ICE_GAUGES;
+const COLORS = {ok:"#2fd27a", warn:"#ffc53d", bad:"#ff4d4f", info:"#3fa9ff"};
+const ARC_LEN = Math.PI * 70;
+function buildGauges(type){
+  state.gaugeSet = type || state.vehicleType || "ice";
+  state.hist = {}; state.stats = {};
+  const set = activeGauges();
+  $("gauges").innerHTML = Object.entries(set).map(([k, g]) => `
+    <div class="gauge stale" id="g_${k}">
+      <div class="t">${g.label}</div>
+      <svg class="arc" viewBox="0 0 180 96">
+        <path d="M20 90 A70 70 0 0 1 160 90" fill="none" stroke="#1e2633" stroke-width="12" stroke-linecap="round"/>
+        ${g.center ? '<line x1="90" y1="14" x2="90" y2="26" stroke="#3a465b" stroke-width="2"/>' : ""}
+        <path class="fill" d="M20 90 A70 70 0 0 1 160 90" fill="none" stroke="#3fa9ff" stroke-width="12" stroke-linecap="round"
+              stroke-dasharray="0 ${ARC_LEN}" style="transition:stroke-dasharray .45s ease, stroke .3s"/>
+        <text class="tmin" x="18" y="96" fill="#5b6678" font-size="9" text-anchor="middle">${g.min}</text>
+        <text class="tmax" x="162" y="96" fill="#5b6678" font-size="9" text-anchor="middle">${g.max}</text>
+      </svg>
+      <div class="v"><span class="num">--</span><span class="u">${g.unit}</span></div>
+      <svg class="spark" viewBox="0 0 100 26" preserveAspectRatio="none"><polyline fill="none" stroke="#3a465b" stroke-width="1.5" points=""/></svg>
+      <div class="minmax"><span class="lo">min --</span><span class="hi">max --</span></div>
+    </div>`).join("");
+}
+function updateGauge(k, pid){
+  const g = activeGauges()[k], el = $("g_" + k); if (!g || !el) return;
+  const v = pid && pid.value != null && !isNaN(+pid.value) ? +pid.value : null;
+  const gMin = (pid && pid.min != null && k !== "pack_voltage") ? g.min : g.min;
+  const gMax = (pid && pid.max != null && k === "pack_voltage") ? Math.max(g.max, +pid.max) : g.max;
+  if (k === "pack_voltage") el.querySelector(".tmax").textContent = gMax;
+  el.classList.toggle("stale", v == null);
+  el.querySelector(".num").textContent = v == null ? "--" : v.toFixed(g.dec);
+  if (pid && pid.unit) el.querySelector(".u").textContent = pid.unit;
+  const fill = el.querySelector(".fill");
+  if (v == null){ fill.setAttribute("stroke-dasharray", `0 ${ARC_LEN}`); return; }
+  const frac = Math.max(0, Math.min(1, (v - gMin) / (gMax - gMin)));
+  const col = COLORS[g.color(v)];
+  fill.setAttribute("stroke", col);
+  fill.setAttribute("stroke-dasharray", `${(frac*ARC_LEN).toFixed(1)} ${ARC_LEN}`);
+  const h = (state.hist[k] = (state.hist[k] || []).concat(v).slice(-60));
+  const st = state.stats[k] || (state.stats[k] = {lo: v, hi: v});
+  if (v < st.lo) st.lo = v; if (v > st.hi) st.hi = v;
+  el.querySelector(".lo").textContent = "min " + st.lo.toFixed(g.dec);
+  el.querySelector(".hi").textContent = "max " + st.hi.toFixed(g.dec);
+  const lo = Math.min(...h), hi = Math.max(...h), span = (hi - lo) || 1;
+  const pts = h.map((x, i) => `${(i/(Math.max(h.length-1,1))*100).toFixed(1)},${(24 - (x-lo)/span*22).toFixed(1)}`).join(" ");
+  const pl = el.querySelector(".spark polyline"); pl.setAttribute("points", pts); pl.setAttribute("stroke", col);
+}
+function resetGauges(){
+  state.hist = {}; state.stats = {};
+  Object.keys(activeGauges()).forEach(k => {
+    const el = $("g_" + k); if (!el) return;
+    updateGauge(k, null);
+    el.querySelector(".spark polyline").setAttribute("points","");
+    el.querySelector(".lo").textContent = "min --";
+    el.querySelector(".hi").textContent = "max --";
+  });
+}
+
+/* ---------------- live stream (SSE) ---------------- */
+function startStream(){
+  stopStream();
+  const es = new EventSource("/api/telemetry?interval=" + (state.status.mode === "simulator" ? 0.8 : 1));
+  state.es = es;
+  $("liveBadge").textContent = "● live"; $("liveBadge").className = "tag badge green";
+  es.onmessage = e => {
+    let d; try { d = JSON.parse(e.data); } catch { return; }
+    if (d.error){ $("liveBadge").textContent = "no data"; $("liveBadge").className = "tag badge red"; return; }
+    const vt = d.vehicle_type || "ice";
+    if (vt !== state.gaugeSet) buildGauges(vt);
+    $("liveBadge").textContent = vt === "ev" ? "● live EV" : "● live";
+    $("liveBadge").className = "tag badge green";
+    Object.entries(d.pids || {}).forEach(([k, p]) => updateGauge(k, p));
+  };
+  es.onerror = () => { $("liveBadge").textContent = "reconnecting…"; $("liveBadge").className = "tag badge"; };
+}
+function stopStream(){
+  if (state.es){ state.es.close(); state.es = null; }
+  $("liveBadge").textContent = "idle"; $("liveBadge").className = "tag badge";
+}
+
+/* ---------------- EV profiles & vehicle type ---------------- */
+const ICE_CHIPS = [
+  "How do I test the MAF sensor with a multimeter?",
+  "Could a vacuum leak cause these exact fuel trims?",
+  "How do I do a DIY smoke test?",
+  "What fuel pressure should I see?"
+];
+const EV_CHIPS = [
+  "Is this cell voltage imbalance safe to drive?",
+  "How do I rebalance the HV battery cells safely?",
+  "Could a weak 12V aux battery cause these faults?",
+  "What should I ask the dealer about HV battery warranty?"
+];
+function setVehicleType(vt, rebuild=true){
+  state.vehicleType = vt === "ev" ? "ev" : "ice";
+  document.querySelectorAll("#vtypeSeg button").forEach(b => {
+    const on = b.dataset.vt === state.vehicleType;
+    b.classList.toggle("active", on);
+    b.classList.toggle("ev", on && state.vehicleType === "ev");
+  });
+  $("evProfileBox").style.display = state.vehicleType === "ev" ? "" : "none";
+  $("simDesc").textContent = state.vehicleType === "ev"
+    ? "Fake EV pack (96/98 cells, weak cell #37, P0A7F)"
+    : "Fake lean + misfire vehicle for desk testing";
+  $("connHint").textContent = state.vehicleType === "ev"
+    ? "Car must be ON / READY. Drop custom JSON profiles in ev_profiles/ and click ⟳."
+    : "Tip: ELM327 v2.1 clones can take 10–30 s to negotiate the protocol. Turn the ignition ON first.";
+  $("chips").innerHTML = (state.vehicleType === "ev" ? EV_CHIPS : ICE_CHIPS)
+    .map(c => `<span class="chip">${esc(c)}</span>`).join("");
+  if (rebuild && state.gaugeSet !== state.vehicleType) buildGauges(state.vehicleType);
+  renderEvNote();
+}
+async function loadEvProfiles(){
+  try{
+    state.evProfiles = await api("/api/ev/profiles");
+    const sel = $("evProfile"), prev = sel.value;
+    sel.innerHTML = state.evProfiles.map(p =>
+      `<option value="${esc(p.id)}">${esc(p.name)}${p.error ? " [INVALID]" : ""}</option>`
+    ).join("");
+    if (prev && state.evProfiles.some(p => p.id === prev)) sel.value = prev;
+    renderEvNote();
+  }catch(e){ toast("Failed to load EV profiles: " + e.message, "err"); }
+}
+function renderEvNote(){
+  const p = state.evProfiles.find(x => x.id === $("evProfile").value);
+  const box = $("evNote"), badge = $("evConfBadge");
+  if (!p){ box.style.display = "none"; badge.textContent = ""; return; }
+  badge.textContent = p.confidence || "";
+  badge.className = "badge" + (/experimental/i.test(p.confidence || "") ? "" : " green");
+  box.style.display = "";
+  box.innerHTML = (p.error ? `<span class="warn">Profile error: ${esc(p.error)}</span>` : esc(p.notes || ""))
+    + (p.adapter_notes ? `<span class="warn">⚠ Adapter: ${esc(p.adapter_notes)}</span>` : "");
+}
+
+/* ---------------- connection ---------------- */
+async function loadPorts(){
+  try{
+    const d = await api("/api/ports");
+    const sel = $("port"), prev = sel.value;
+    sel.innerHTML = d.ports.length
+      ? d.ports.map(p => `<option value="${esc(p.device)}">${esc(p.device)} — ${esc(p.description || p.manufacturer || "Serial device")}</option>`).join("")
+      : '<option value="">No COM ports found — plug in adapter or use Simulator</option>';
+    if (prev && d.ports.some(p => p.device === prev)) sel.value = prev;
+    else { const elm = d.ports.find(p => /elm|obd|ch340|cp210|ftdi|prolific|usb.serial|bluetooth/i.test(p.description + p.manufacturer)); if (elm) sel.value = elm.device; }
+  }catch(e){ toast("Port scan failed: " + e.message, "err"); }
+}
+function applyStatus(s){
+  state.status = s;
+  const dot = $("statusDot");
+  dot.className = "dot" + ((s.mode === "obd" || s.mode === "ev") ? " on" : s.mode === "simulator" ? " sim" : s.mode === "raw" ? " raw" : "");
+  const label = {disconnected:"Not connected", simulator:"Simulator", obd:"Vehicle connected", ev:"EV connected", raw:"Adapter only (raw)"}[s.mode] || s.mode;
+  $("statusText").textContent = label + (s.port && s.mode !== "simulator" ? " · " + s.port : "") + (s.protocol ? " · " + s.protocol : "");
+  $("statusPill").title = s.message || "";
+  const car = s.car_connected, any = s.connected;
+  if (any && s.vehicle_type) setVehicleType(s.vehicle_type, true);
+  if (any && s.ev_profile && s.ev_profile.id) $("evProfile").value = s.ev_profile.id;
+  $("btnScan").disabled = !car; $("btnClear").disabled = !car;
+  $("btnDisconnect").disabled = !any; $("btnConnect").disabled = false;
+  $("simToggle").disabled = any;
+  $("evProfile").disabled = any;
+  document.querySelectorAll("#vtypeSeg button").forEach(b => b.disabled = any);
+  $("port").disabled = $("baud").disabled = any || $("simToggle").checked;
+  $("termPort").textContent = any ? (s.mode === "simulator" ? "simulator" : s.port) : "offline";
+  if (car) startStream(); else { stopStream(); resetGauges(); }
+}
+async function connect(){
+  const btn = $("btnConnect"); const sim = $("simToggle").checked;
+  const vt = state.vehicleType, evp = $("evProfile").value;
+  if (!sim && !$("port").value){ toast("Select a COM port or enable Simulator mode.", "warn"); return; }
+  busy(btn, true, sim ? "Starting…" : "Connecting…");
+  term(`--- connecting ${vt.toUpperCase()} ${sim ? "SIMULATOR" : $("port").value} @ ${$("baud").value}${vt === "ev" ? " [" + evp + "]" : ""} ---`, "i");
+  try{
+    const s = await api("/api/connect", {method:"POST", body:{port:$("port").value, baud:$("baud").value, simulator:sim, vehicle_type:vt, ev_profile:evp}});
+    busy(btn, false); applyStatus(s);
+    if (s.error){ toast(s.error, "err", 8000); term(s.error, "e"); }
+    else if (s.warning){ toast(s.warning, "warn", 9000); term(s.warning, "i"); }
+    else { toast(s.message, "ok"); term(s.message, "i"); }
+  }catch(e){ busy(btn, false); toast("Connect failed: " + e.message, "err"); }
+}
+async function disconnect(){
+  try{ applyStatus(await api("/api/disconnect", {method:"POST"})); toast("Disconnected"); term("--- disconnected ---", "i"); }
+  catch(e){ toast(e.message, "err"); }
+}
+
+/* ---------------- scan ---------------- */
+function dtcHtml(list, cls){
+  if (!list || !list.length) return '<div class="empty">✅ No codes</div>';
+  return list.map(d => `<div class="dtc ${cls}"><code>${esc(d.code)}</code><div>${d.module ? `<span class="badge" style="margin-right:6px">${esc(d.module)}</span>` : ""}${esc(d.description)}</div></div>`).join("");
+}
+const prettyName = n => n.replace(/^DTC_/, "").replace(/_/g, " ").toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+function kvTable(obj){
+  const rows = Object.entries(obj || {}).filter(([, v]) => v && v.value != null);
+  if (!rows.length) return '<div class="empty">No data</div>';
+  return '<table class="kv">' + rows.map(([k, v]) => `<tr><td>${esc(v.label || prettyName(k))}</td><td>${esc(v.value)} ${esc(v.unit || "")}</td></tr>`).join("") + "</table>";
+}
+function renderCells(c){
+  const card = $("cellsCard");
+  if (!c || !c.values || !c.values.length){ card.style.display = "none"; return; }
+  card.style.display = "";
+  const deltaCls = c.delta_mV > 60 ? "red" : c.delta_mV > 25 ? "" : "green";
+  $("cellsBadge").textContent = `${c.valid}/${c.count} cells · Δ ${c.delta_mV} mV`;
+  $("cellsBadge").className = "badge " + deltaCls;
+  const outTxt = (c.outliers && c.outliers.length)
+    ? ` · <b style="color:var(--bad)">Outliers: ${c.outliers.map(o => "#" + o.cell + " (" + o.deviation_mV + " mV)").join(", ")}</b>` : "";
+  $("cellStats").innerHTML = `<span>Min: <b>${c.min} V</b> (#${c.min_cell})</span><span>Max: <b>${c.max} V</b> (#${c.max_cell})</span><span>Avg: <b>${c.avg} V</b></span><span>Spread: <b>${c.delta_mV} mV</b> (σ ${c.stdev_mV} mV)</span>${outTxt}`;
+  const vals = c.values, n = vals.length;
+  const lo = Math.min(c.min - 0.03, c.avg - 0.08), hi = Math.max(c.max + 0.02, c.avg + 0.04), span = (hi - lo) || 0.1;
+  const outSet = new Set((c.outliers || []).map(o => o.cell));
+  const W = 800, H = 145, padB = 18, padT = 10, bw = W / n;
+  const yOf = v => H - padB - ((v - lo) / span) * (H - padB - padT);
+  const avgY = yOf(c.avg).toFixed(1);
+  let svg = `<line x1="0" y1="${avgY}" x2="${W}" y2="${avgY}" stroke="#3fa9ff" stroke-dasharray="4 3" stroke-width="1" opacity="0.7"/>`;
+  vals.forEach((v, i) => {
+    if (v == null) return;
+    const cellNo = i + 1, y = yOf(v), h = Math.max(2, (H - padB) - y);
+    const col = outSet.has(cellNo) ? "#ff4d4f" : cellNo === c.min_cell ? "#ffc53d" : cellNo === c.max_cell ? "#2fd27a" : "#3fa9ff";
+    svg += `<rect x="${(i * bw + 0.5).toFixed(1)}" y="${y.toFixed(1)}" width="${Math.max(1, bw - 1).toFixed(1)}" height="${h.toFixed(1)}" fill="${col}" rx="1"><title>Cell #${cellNo}: ${v} V</title></rect>`;
+  });
+  svg += `<text x="6" y="${H - 4}" fill="#6e7c91" font-size="10" font-family="monospace">Cell 1</text>`
+       + `<text x="${W - 6}" y="${H - 4}" fill="#6e7c91" font-size="10" font-family="monospace" text-anchor="end">Cell ${n} (avg ${c.avg} V)</text>`;
+  $("cellSvg").innerHTML = svg;
+}
+function renderScan(s){
+  state.scan = s;
+  if (!s || !Object.keys(s).length){ return; }
+  const isEv = String(s.vehicle_type || "").toUpperCase() === "EV";
+  $("btnExportTxt").disabled = $("btnExportJson").disabled = false;
+  const mil = s.mil_on ? '<span class="badge red">MIL ON</span>' : '<span class="badge green">MIL OFF</span>';
+  const vtBadge = isEv ? '<span class="badge green">EV</span>' : '<span class="badge">ICE</span>';
+  $("scanMeta").innerHTML = `${vtBadge} ${mil} <span class="badge">${esc(s.timestamp || "")}</span> <span class="badge">${esc(s.source || "")}</span>`;
+  $("storedBadge").textContent = isEv ? "UDS 19 / Mode 03" : "Mode 03";
+  $("pendingBadge").textContent = isEv ? "UDS 19 / Mode 07" : "Mode 07";
+  $("storedList").className = "";
+  $("storedList").innerHTML = dtcHtml(s.stored_dtcs, "")
+    + (s.permanent_dtcs && s.permanent_dtcs.length
+       ? `<div style="margin-top:8px;font-size:11.5px;color:var(--muted)">Permanent (Mode 0A)</div>` + dtcHtml(s.permanent_dtcs, "")
+       : "");
+  $("pendingList").className = ""; $("pendingList").innerHTML = dtcHtml(s.pending_dtcs, "pending");
+  if (isEv){
+    $("freezeTitle").innerHTML = 'HV Battery Summary <span class="badge">BMS</span>';
+    $("freezeBox").className = "scroll";
+    $("freezeBox").innerHTML = kvTable(s.battery || {});
+    $("snapTitle").innerHTML = 'All Decoded Signals <span class="badge">UDS / CAN</span>';
+  } else {
+    $("freezeTitle").innerHTML = 'Freeze Frame <span class="badge">Mode 02</span>';
+    const ff = s.freeze_frame || {};
+    $("freezeBox").className = "";
+    $("freezeBox").innerHTML = ff.dtc
+      ? `<div class="dtc"><code>${esc(ff.dtc.code)}</code><div>${esc(ff.dtc.description || "Triggered freeze frame")}</div></div>` + kvTable(ff.data)
+      : '<div class="empty">No freeze-frame stored</div>';
+    $("snapTitle").innerHTML = 'PID Snapshot <span class="badge">Mode 01</span>';
+  }
+  $("snapBox").className = "scroll";
+  $("snapBox").innerHTML = kvTable({...(s.live_pids || {}), ...(s.extra_pids || {})});
+  renderCells(s.cells);
+  if (s.raw_responses && !s.raw_responses.simulated){
+    $("rawHexBox").style.display = "";
+    $("rawHexPre").textContent = Object.entries(s.raw_responses).map(([k, r]) =>
+      `[${k}] ${r.ok ? "OK" : "FAIL"}${r.error ? " — " + r.error : ""}\n  hex: ${r.hex || "-"}\n  raw: ${(r.raw || "-").replace(/\n/g, " | ")}`
+    ).join("\n\n");
+  } else {
+    $("rawHexBox").style.display = "none";
+  }
+}
+function downloadFile(name, text, mime){
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type:mime}));
+  a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+function exportReport(fmt){
+  if (!state.scan) return;
+  const v = getVehicle(), vName = [v.year, v.make, v.model, v.engine].filter(Boolean).join(" ") || "vehicle";
+  const stamp = (state.scan.timestamp || new Date().toISOString().slice(0,19)).replace(/[:T]/g, "-");
+  if (fmt === "json"){
+    downloadFile(`obd2-report-${stamp}.json`, JSON.stringify({vehicle:v, symptoms:$("symptoms").value, scan:state.scan}, null, 2), "application/json");
+    return;
+  }
+  const s = state.scan, lines = [
+    "OBD2 AI DIAGNOSTIC REPORT",
+    "=".repeat(50),
+    `Date:      ${s.timestamp || ""}`,
+    `Vehicle:   ${vName}${v.mileage ? " (" + v.mileage + ")" : ""}${v.vin ? " VIN: " + v.vin : ""}`,
+    `Type:      ${s.vehicle_type || "ICE"} · Protocol: ${s.protocol || ""}`,
+    `Symptoms:  ${$("symptoms").value.trim() || "None"}`,
+    "",
+    "STORED DTCs:",
+    ...(s.stored_dtcs && s.stored_dtcs.length ? s.stored_dtcs.map(d => `  - ${d.code}${d.module ? " ["+d.module+"]" : ""}: ${d.description}`) : ["  (none)"]),
+    "",
+    "PENDING DTCs:",
+    ...(s.pending_dtcs && s.pending_dtcs.length ? s.pending_dtcs.map(d => `  - ${d.code}${d.module ? " ["+d.module+"]" : ""}: ${d.description}`) : ["  (none)"]),
+  ];
+  if (s.cells && s.cells.count){
+    lines.push("", `HV CELL BALANCE (${s.cells.valid}/${s.cells.count} cells):`,
+      `  Min: ${s.cells.min} V (#${s.cells.min_cell}) | Max: ${s.cells.max} V (#${s.cells.max_cell}) | Avg: ${s.cells.avg} V | Delta: ${s.cells.delta_mV} mV`);
+  }
+  lines.push("", "SNAPSHOT READINGS:");
+  Object.entries({...(s.battery || {}), ...(s.live_pids || {}), ...(s.extra_pids || {})}).forEach(([k, val]) => {
+    if (val && val.value != null) lines.push(`  ${(val.label || prettyName(k)).padEnd(32)} ${val.value} ${val.unit || ""}`);
+  });
+  downloadFile(`obd2-report-${stamp}.txt`, lines.join("\n") + "\n", "text/plain");
+}
+async function scan(){
+  const btn = $("btnScan"); busy(btn, true, "Scanning…");
+  term(state.vehicleType === "ev" ? "--- EV full scan: BMS + cell blocks + UDS DTCs ---" : "--- full scan: Mode 03 / 07 / 0A / 02 / 01 ---", "i");
+  try{
+    const s = await api("/api/scan", {method:"POST"});
+    if (s.error) throw new Error(s.error);
+    renderScan(s);
+    const n = (s.stored_dtcs || []).length, p = (s.pending_dtcs || []).length;
+    toast(`Scan complete: ${n} stored, ${p} pending code(s).`, n ? "warn" : "ok");
+    if (s.errors && s.errors.length) term("Scan warnings: " + s.errors.join("; "), "e");
+  }catch(e){ toast("Scan failed: " + e.message, "err"); }
+  finally{ busy(btn, false); applyStatus(state.status); }
+}
+async function clearCodes(){
+  closeModals();
+  try{
+    const r = await api("/api/clear", {method:"POST"});
+    if (!r.ok) throw new Error(r.error);
+    toast(r.message, "ok"); term(r.message, "i");
+    ["storedList","pendingList","freezeBox","snapBox"].forEach(id => { $(id).className = "empty"; $(id).innerHTML = "Codes cleared — run a new scan."; });
+    $("cellsCard").style.display = "none"; $("rawHexBox").style.display = "none";
+    $("btnExportTxt").disabled = $("btnExportJson").disabled = true;
+    $("scanMeta").innerHTML = ""; state.scan = null;
+  }catch(e){ toast("Clear failed: " + e.message, "err"); }
+}
+
+/* ---------------- vehicle / profiles ---------------- */
+const VF = {year:"vYear", make:"vMake", model:"vModel", engine:"vEngine", mileage:"vMileage", vin:"vVin"};
+const getVehicle = () => Object.fromEntries(Object.entries(VF).map(([k, id]) => [k, $(id).value.trim()]));
+const setVehicle = v => Object.entries(VF).forEach(([k, id]) => $(id).value = (v && v[k]) || "");
+async function loadProfiles(){
+  try{
+    state.profiles = await api("/api/profiles");
+    const sel = $("profileSel"), cur = sel.value;
+    sel.innerHTML = '<option value="">— Saved vehicles —</option>' + state.profiles.map(p => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join("");
+    if (cur) sel.value = cur;
+  }catch(e){ /* non-fatal */ }
+}
+async function saveProfile(){
+  const v = getVehicle();
+  if (!v.make && !v.model){ toast("Enter at least a make or model.", "warn"); return; }
+  try{
+    const p = await api("/api/profiles", {method:"POST", body:{id:$("profileSel").value || null, vehicle:v}});
+    await loadProfiles(); $("profileSel").value = p.id; toast("Saved vehicle: " + p.name, "ok");
+  }catch(e){ toast(e.message, "err"); }
+}
+async function deleteProfile(){
+  const id = $("profileSel").value; if (!id) return;
+  await api("/api/profiles/" + id, {method:"DELETE"}); $("profileSel").value = ""; await loadProfiles(); toast("Profile deleted");
+}
+
+/* ---------------- AI ---------------- */
+function renderChat(chat){
+  $("msgs").innerHTML = "";
+  (chat || []).forEach(m => addMsg(m.role, m.text));
+}
+function addMsg(role, text){
+  const d = document.createElement("div");
+  d.className = "msg " + (role === "user" ? "user" : "model md");
+  if (role === "user") d.textContent = text; else d.innerHTML = md(text);
+  $("msgs").appendChild(d); $("msgs").scrollTop = $("msgs").scrollHeight; return d;
+}
+async function diagnose(){
+  const v = getVehicle();
+  if (!v.make && !v.model && !$("symptoms").value.trim() && !state.scan && !state.status.car_connected){
+    toast("Add vehicle info / symptoms or connect (Simulator works) first.", "warn"); return;
+  }
+  const btn = $("btnDiagnose"); busy(btn, true, "Gemini is analysing…");
+  $("aiOut").innerHTML = '<div class="thinking"><span class="spinner"></span> Master Technician is reviewing codes, freeze-frame and live data…</div>';
+  try{
+    const r = await api("/api/diagnose", {method:"POST", body:{vehicle:v, symptoms:$("symptoms").value, snapshot:state.scan}});
+    state.sessionId = r.session_id;
+    if (r.snapshot && Object.keys(r.snapshot).length && !state.scan) renderScan(r.snapshot);
+    $("aiOut").innerHTML = md(r.diagnosis);
+    $("chatBox").style.display = ""; renderChat([]);
+    toast("Diagnosis complete — saved to history.", "ok");
+  }catch(e){
+    $("aiOut").innerHTML = `<div class="empty" style="color:#ff8a8b">AI request failed: ${esc(e.message)}</div>`;
+    toast(e.message, "err", 9000);
+    if (/API key|GEMINI_API_KEY|API_KEY_INVALID/i.test(e.message)) openSettings();
+  }finally{ busy(btn, false); }
+}
+async function sendChat(text){
+  text = (text ?? $("chatInput").value).trim();
+  if (!text || !state.sessionId) return;
+  $("chatInput").value = ""; addMsg("user", text);
+  const thinking = addMsg("model", ""); thinking.innerHTML = '<div class="thinking" style="padding:2px"><span class="spinner"></span> thinking…</div>';
+  $("btnSend").disabled = true;
+  try{
+    const r = await api("/api/chat", {method:"POST", body:{session_id:state.sessionId, message:text}});
+    thinking.innerHTML = md(r.reply);
+  }catch(e){ thinking.innerHTML = `<span style="color:#ff8a8b">Error: ${esc(e.message)}</span>`; }
+  finally{ $("btnSend").disabled = false; $("msgs").scrollTop = $("msgs").scrollHeight; }
+}
+
+/* ---------------- history ---------------- */
+async function openHistory(){
+  openModal("mHistory");
+  const list = $("histList"); list.innerHTML = '<div class="thinking"><span class="spinner"></span> Loading…</div>';
+  try{
+    const items = await api("/api/sessions");
+    if (!items.length){ list.innerHTML = '<div class="empty">No saved diagnoses yet.</div>'; return; }
+    list.innerHTML = items.map(s => {
+      const v = s.vehicle || {}; const name = [v.year, v.make, v.model, v.engine].filter(Boolean).join(" ") || "Unnamed vehicle";
+      return `<div class="item" data-id="${esc(s.id)}"><div class="meta"><div><b>${esc(name)}</b> <span class="badge">${esc(s.created)}</span></div>
+        <div style="color:var(--muted);font-size:12px">${s.dtcs.map(c => `<code>${esc(c)}</code>`).join(" ") || "no codes"} · ${esc(s.symptoms || "no symptoms")} · ${s.turns} follow-up(s)</div></div>
+        <button class="btn sm danger" data-del="${esc(s.id)}">Delete</button></div>`;
+    }).join("");
+  }catch(e){ list.innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+async function loadSession(id){
+  try{
+    const s = await api("/api/sessions/" + id);
+    state.sessionId = s.id; setVehicle(s.vehicle); $("symptoms").value = s.symptoms || "";
+    if (s.snapshot && Object.keys(s.snapshot).length) renderScan(s.snapshot);
+    $("aiOut").innerHTML = md(s.diagnosis); $("chatBox").style.display = ""; renderChat(s.chat);
+    closeModals(); toast("Session restored — you can continue the chat.", "ok");
+  }catch(e){ toast(e.message, "err"); }
+}
+$("histList").addEventListener("click", async e => {
+  const del = e.target.closest("[data-del]");
+  if (del){ e.stopPropagation(); await api("/api/sessions/" + del.dataset.del, {method:"DELETE"}); if (state.sessionId === del.dataset.del) state.sessionId = null; openHistory(); return; }
+  const it = e.target.closest(".item"); if (it) loadSession(it.dataset.id);
+});
+
+/* ---------------- settings ---------------- */
+async function refreshSettings(){
+  try{
+    const s = await api("/api/settings");
+    $("aiBadge").textContent = s.model + (s.has_key ? "" : " · no API key");
+    $("aiBadge").className = "tag badge" + (s.has_key ? "" : " red");
+    $("keyState").textContent = s.has_key ? "saved " + s.masked_key : "not set";
+    $("keyState").className = "badge " + (s.has_key ? "green" : "red");
+    $("modelName").value = s.model;
+    return s;
+  }catch(e){ return {}; }
+}
+async function openSettings(){ await refreshSettings(); $("apiKey").value = ""; openModal("mSettings"); }
+async function saveSettings(){
+  try{
+    await api("/api/settings", {method:"POST", body:{api_key:$("apiKey").value, model:$("modelName").value}});
+    await refreshSettings(); closeModals(); toast("Settings saved to .env", "ok");
+  }catch(e){ toast(e.message, "err"); }
+}
+
+/* ---------------- raw console ---------------- */
+const termHist = []; let termIdx = 0;
+function term(text, cls=""){
+  const t = $("term"), line = document.createElement("div");
+  if (cls) line.className = cls; line.textContent = text;
+  t.appendChild(line); t.scrollTop = t.scrollHeight;
+}
+async function termSend(cmd){
+  cmd = (cmd ?? $("termInput").value).trim(); if (!cmd) return;
+  $("termInput").value = ""; termHist.push(cmd); termIdx = termHist.length;
+  term("> " + cmd, "c");
+  try{
+    const r = await api("/api/raw", {method:"POST", body:{command:cmd}});
+    if (!r.ok) term(r.error, "e"); else term(r.response || "(no response)");
+  }catch(e){ term(e.message, "e"); }
+}
+$("drawerBar").onclick = () => { const d = $("drawer"); d.classList.toggle("open"); $("drawerBar").firstChild.textContent = (d.classList.contains("open") ? "▼" : "▲") + " RAW AT / CAN CONSOLE "; if (d.classList.contains("open")) $("termInput").focus(); };
+$("termInput").addEventListener("keydown", e => {
+  if (e.key === "Enter") termSend();
+  else if (e.key === "ArrowUp" && termIdx > 0){ $("termInput").value = termHist[--termIdx]; e.preventDefault(); }
+  else if (e.key === "ArrowDown"){ termIdx = Math.min(termHist.length, termIdx + 1); $("termInput").value = termHist[termIdx] || ""; e.preventDefault(); }
+});
+$("btnTermSend").onclick = () => termSend();
+$("btnTermClear").onclick = () => $("term").innerHTML = "";
+$("quick").addEventListener("click", e => { if (e.target.classList.contains("chip")) termSend(e.target.textContent); });
+
+/* ---------------- wiring ---------------- */
+$("vtypeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled) setVehicleType(b.dataset.vt); });
+$("evProfile").onchange = renderEvNote;
+$("btnReloadEv").onclick = async () => { await loadEvProfiles(); toast("EV profiles reloaded", "ok"); };
+$("btnRefresh").onclick = loadPorts;
+$("btnConnect").onclick = connect;
+$("btnDisconnect").onclick = disconnect;
+$("btnScan").onclick = scan;
+$("btnClear").onclick = () => openModal("mClear");
+$("btnClearConfirm").onclick = clearCodes;
+$("btnExportTxt").onclick = () => exportReport("txt");
+$("btnExportJson").onclick = () => exportReport("json");
+$("btnDiagnose").onclick = diagnose;
+$("btnSend").onclick = () => sendChat();
+$("chatInput").addEventListener("keydown", e => { if (e.key === "Enter" && !e.shiftKey){ e.preventDefault(); sendChat(); } });
+$("chips").addEventListener("click", e => { if (e.target.classList.contains("chip")) sendChat(e.target.textContent); });
+$("btnSettings").onclick = openSettings;
+$("btnSaveSettings").onclick = saveSettings;
+$("btnHistory").onclick = openHistory;
+$("btnSaveProfile").onclick = saveProfile;
+$("btnDelProfile").onclick = deleteProfile;
+$("profileSel").onchange = () => { const p = state.profiles.find(x => x.id === $("profileSel").value); if (p) setVehicle(p.vehicle); };
+$("simToggle").onchange = () => { $("port").disabled = $("baud").disabled = $("simToggle").checked; };
+window.addEventListener("beforeunload", stopStream);
+
+(async function init(){
+  buildGauges("ice");
+  await Promise.all([loadPorts(), loadProfiles(), loadEvProfiles(), refreshSettings()]);
+  try{ applyStatus(await api("/api/status")); }catch{}
+  try{ const last = await api("/api/scan/last"); if (last && Object.keys(last).length) renderScan(last); }catch{}
+})();
+</script>
+</body>
+</html>

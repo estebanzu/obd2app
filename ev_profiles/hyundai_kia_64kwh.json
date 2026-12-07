@@ -1,0 +1,56 @@
+{
+  "id": "hyundai_kia_64kwh",
+  "name": "Hyundai Kona Electric / Kia Niro EV / Kia Soul EV (39 & 64 kWh)",
+  "make": "Hyundai / Kia",
+  "models": ["Kona Electric 2019-2023", "Kia e-Niro / Niro EV 2019-2022", "Kia Soul EV 2020+ (SK3)"],
+  "confidence": "community-documented",
+  "notes": "Decoding from the community 'OBD-PIDs-for-HKMC-EVs' spreadsheets (Torque Pro notation). BMS is module 7E4 -> 7EC. Car must be ON / READY. Ioniq Electric 28 kWh uses a different layout (2101) and is not covered.",
+  "adapter_notes": "Works with most ELM327 v1.5+/v2.1 clones; multi-frame 220101 needs the adapter to handle 9 consecutive frames.",
+  "protocol": "6",
+  "current_sign": 1,
+  "nominal": {"cells": 98, "capacity_kwh": 64, "capacity_ah": 180, "voltage_max": 420},
+  "requests": [
+    {"id": "bms_0101", "type": "uds", "header": "7E4", "response": "7EC", "request": "220101", "skip": 3, "poll": "live",
+     "signals": [
+       {"key": "soc", "role": "soc", "label": "SOC (BMS)", "unit": "%", "formula": "E/2"},
+       {"key": "max_regen_kw", "label": "Available Charge/Regen Power", "unit": "kW", "formula": "((F<<8)+G)/100"},
+       {"key": "max_discharge_kw", "label": "Available Discharge Power", "unit": "kW", "formula": "((H<<8)+I)/100"},
+       {"key": "pack_current", "role": "pack_current", "unit": "A", "formula": "((Signed(K)*256)+L)/10"},
+       {"key": "pack_voltage", "role": "pack_voltage", "unit": "V", "formula": "((M<<8)+N)/10"},
+       {"key": "batt_temp_max", "role": "batt_temp_max", "unit": "°C", "formula": "Signed(O)"},
+       {"key": "batt_temp_min", "role": "batt_temp_min", "unit": "°C", "formula": "Signed(P)"},
+       {"key": "module_temp_1", "label": "Battery Module 1 Temp", "unit": "°C", "formula": "Signed(Q)"},
+       {"key": "module_temp_2", "label": "Battery Module 2 Temp", "unit": "°C", "formula": "Signed(R)"},
+       {"key": "module_temp_3", "label": "Battery Module 3 Temp", "unit": "°C", "formula": "Signed(S)"},
+       {"key": "module_temp_4", "label": "Battery Module 4 Temp", "unit": "°C", "formula": "Signed(T)"},
+       {"key": "cell_v_max", "role": "cell_v_max", "unit": "V", "formula": "X/50"},
+       {"key": "cell_v_max_no", "label": "Max Cell Voltage #", "unit": "", "formula": "Y"},
+       {"key": "cell_v_min", "role": "cell_v_min", "unit": "V", "formula": "Z/50"},
+       {"key": "cell_v_min_no", "label": "Min Cell Voltage #", "unit": "", "formula": "AA"},
+       {"key": "aux_voltage_bms", "label": "12V Aux (BMS reading)", "unit": "V", "formula": "AE/10"},
+       {"key": "cum_charge_ah", "label": "Cumulative Charge Current", "unit": "Ah", "formula": "((AI<<24)+(AJ<<16)+(AK<<8)+AL)/10"},
+       {"key": "cum_discharge_ah", "label": "Cumulative Discharge Current", "unit": "Ah", "formula": "((AM<<24)+(AN<<16)+(AO<<8)+AP)/10"},
+       {"key": "cum_charged_kwh", "label": "Cumulative Energy Charged", "unit": "kWh", "formula": "((AQ<<24)+(AR<<16)+(AS<<8)+AT)/10"},
+       {"key": "cum_discharged_kwh", "label": "Cumulative Energy Discharged", "unit": "kWh", "formula": "((AU<<24)+(AV<<16)+(AW<<8)+AX)/10"},
+       {"key": "operating_hours", "label": "BMS Operating Time", "unit": "h", "formula": "((AY<<24)+(AZ<<16)+(BA<<8)+BB)/3600", "decimals": 1}
+     ]},
+    {"id": "bms_0105", "type": "uds", "header": "7E4", "response": "7EC", "request": "220105", "skip": 3, "poll": "live",
+     "signals": [
+       {"key": "soh", "role": "soh", "unit": "%", "formula": "((Z<<8)+AA)/10"},
+       {"key": "soc_display", "role": "soc_display", "unit": "%", "formula": "AF/2"}
+     ]},
+    {"id": "cells_01_32", "type": "uds", "header": "7E4", "response": "7EC", "request": "220102", "skip": 3, "poll": "scan",
+     "cells": {"count": 32, "offset": 0, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_33_64", "type": "uds", "header": "7E4", "response": "7EC", "request": "220103", "skip": 3, "poll": "scan",
+     "cells": {"count": 32, "offset": 0, "bytes": 1, "formula": "A/50"}},
+    {"id": "cells_65_96", "type": "uds", "header": "7E4", "response": "7EC", "request": "220104", "skip": 3, "poll": "scan",
+     "cells": {"count": 32, "offset": 0, "bytes": 1, "formula": "A/50"}},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live",
+     "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [
+    {"name": "BMS", "header": "7E4", "response": "7EC"},
+    {"name": "VCU", "header": "7E2", "response": "7EA"}
+  ],
+  "generic_dtc": true
+}

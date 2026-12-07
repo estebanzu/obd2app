@@ -1,0 +1,32 @@
+{
+  "_README": [
+    "Copy this file to e.g. my_car.json (no leading underscore) and restart the app or click 'Reload profiles'.",
+    "protocol: ELM327 ATSP value. 6 = CAN 11-bit 500k, 7 = CAN 29-bit 500k, 8 = 11-bit 250k, 9 = 29-bit 250k, 0 = auto.",
+    "requests[].type: 'uds' (send request to header, reassemble ISO-TP reply), 'monitor' (passively sniff can_id), 'at' (AT command such as ATRV).",
+    "header/response: CAN IDs to send to / accept from. fc_header: only if the ECU needs flow control sent to a non-standard ID.",
+    "skip: bytes to drop from the reply before decoding (3 for '62 xx xx', 2 for '61 xx' or '41 xx').",
+    "formula: Torque Pro notation. A = first byte after skip, B = second ... Z, AA, AB ... Functions: Signed(x) 8-bit, int16(x), int32(x), min, max, abs, byte(n).",
+    "role: maps a signal onto a dashboard gauge: soc, soc_display, soh, pack_voltage, pack_current, power, batt_temp_max, batt_temp_min, cell_v_max, cell_v_min, aux_voltage.",
+    "poll: 'live' = every dashboard refresh, 'scan' = only during Full Diagnostic Scan (use for slow cell-voltage blocks).",
+    "cells: decode a block of cell voltages; formula is applied to each cell's bytes (A, B).",
+    "Use the Raw AT/CAN console to try requests first, e.g. ATSH 7E4 then 220101."
+  ],
+  "id": "my_custom_ev",
+  "name": "My Custom EV",
+  "make": "Example",
+  "confidence": "user-defined",
+  "notes": "Describe where the PIDs came from.",
+  "protocol": "6",
+  "current_sign": 1,
+  "nominal": {"cells": 96, "capacity_kwh": 60, "capacity_ah": 170, "voltage_max": 420},
+  "requests": [
+    {"id": "bms_main", "type": "uds", "header": "7E4", "response": "7EC", "request": "220101", "skip": 3, "poll": "live",
+     "signals": [
+       {"key": "soc", "role": "soc", "unit": "%", "formula": "E/2"},
+       {"key": "pack_voltage", "role": "pack_voltage", "unit": "V", "formula": "((M<<8)+N)/10"}
+     ]},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live", "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [{"name": "BMS", "header": "7E4", "response": "7EC"}],
+  "generic_dtc": true
+}

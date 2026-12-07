@@ -1,0 +1,25 @@
+{
+  "id": "vw_meb",
+  "name": "VW ID.3 / ID.4 / ID.5 / Skoda Enyaq / Audi Q4 e-tron (MEB)",
+  "make": "Volkswagen Group",
+  "models": ["VW ID.3", "VW ID.4 / ID.5", "Skoda Enyaq iV", "Audi Q4 e-tron", "Cupra Born"],
+  "confidence": "experimental",
+  "notes": "UDS on the BMS over 29-bit CAN (17FC007B -> 17FE007B). DIDs from community EVNotify / Car Scanner research. Firmware updates may change scaling - compare with the dashboard SOC.",
+  "adapter_notes": "Requires 29-bit CAN plus ATCP and ATFCSH support. Many v2.1 clones reject ATCP; a vLinker/OBDLink is strongly recommended.",
+  "protocol": "7",
+  "current_sign": 1,
+  "nominal": {"cells": 96, "capacity_kwh": 77, "capacity_ah": 234, "voltage_max": 410},
+  "requests": [
+    {"id": "bms_soc", "type": "uds", "header": "17FC007B", "response": "17FE007B", "fc_header": "17FC007B", "request": "22028C", "skip": 3, "poll": "live",
+     "signals": [{"key": "soc", "role": "soc", "label": "SOC (BMS)", "unit": "%", "formula": "A/2.5", "decimals": 1}]},
+    {"id": "bms_voltage", "type": "uds", "header": "17FC007B", "response": "17FE007B", "fc_header": "17FC007B", "request": "221E3B", "skip": 3, "poll": "live",
+     "signals": [{"key": "pack_voltage", "role": "pack_voltage", "unit": "V", "formula": "((A<<8)+B)/4"}]},
+    {"id": "bms_current", "type": "uds", "header": "17FC007B", "response": "17FE007B", "fc_header": "17FC007B", "request": "221E3D", "skip": 3, "poll": "live",
+     "signals": [{"key": "pack_current", "role": "pack_current", "unit": "A", "formula": "(((A<<24)+(B<<16)+(C<<8)+D)-150000)/100"}]},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live", "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [
+    {"name": "BMS", "header": "17FC007B", "response": "17FE007B", "fc_header": "17FC007B"}
+  ],
+  "generic_dtc": true
+}

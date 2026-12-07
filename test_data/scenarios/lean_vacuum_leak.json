@@ -1,0 +1,60 @@
+{
+  "id": "lean_vacuum_leak",
+  "name": "Lean Vacuum Leak (BMW N53)",
+  "description": "Unmetered air entering the intake: both banks are lean at idle (+18% to +24% trims) with low MAF, then trims improve under load and worsen again at idle. Classic intake/vacuum leak signature.",
+  "vehicle": {
+    "year": "2011",
+    "make": "BMW",
+    "model": "528i",
+    "engine": "3.0L N53 inline-6",
+    "mileage": "148,200 km"
+  },
+  "symptoms": "Rough, hunting idle when warm. Slight hesitation off idle. Fuel smell at cold start. Check engine light came on after a long idle in traffic; a faint hiss is audible near the intake manifold.",
+  "dtcs": {
+    "stored": [
+      {"code": "P0171", "description": "System Too Lean (Bank 1)"},
+      {"code": "P0174", "description": "System Too Lean (Bank 2)"}
+    ],
+    "pending": []
+  },
+  "freeze_frame": {
+    "dtc": {"code": "P0171", "description": "System Too Lean (Bank 1)"},
+    "data": {
+      "DTC_RPM": {"value": 2140, "unit": "rpm"},
+      "DTC_SPEED": {"value": 64, "unit": "km/h"},
+      "DTC_COOLANT_TEMP": {"value": 88, "unit": "°C"},
+      "DTC_ENGINE_LOAD": {"value": 34.5, "unit": "%"},
+      "DTC_SHORT_FUEL_TRIM_1": {"value": 11.7, "unit": "%"},
+      "DTC_LONG_FUEL_TRIM_1": {"value": 18.0, "unit": "%"},
+      "DTC_MAF": {"value": 9.8, "unit": "g/s"},
+      "DTC_INTAKE_PRESSURE": {"value": 41, "unit": "kPa"},
+      "DTC_THROTTLE_POS": {"value": 19.2, "unit": "%"},
+      "DTC_INTAKE_TEMP": {"value": 32, "unit": "°C"},
+      "DTC_FUEL_STATUS": {"value": "Closed loop", "unit": ""}
+    }
+  },
+  "timeline": {
+    "interval_ms": 900,
+    "rows": [
+      {"t": 0.0, "rpm": 728, "coolant_temp": 89.0, "stft_b1": 21.2, "ltft_b1": 21.8, "maf": 2.02, "map": 33.4, "throttle": 3.1, "voltage": 14.12, "speed": 0, "engine_load": 19.5, "intake_temp": 33.0},
+      {"t": 0.9, "rpm": 742, "coolant_temp": 89.1, "stft_b1": 22.4, "ltft_b1": 22.1, "maf": 2.08, "map": 34.0, "throttle": 3.0, "voltage": 14.10, "speed": 0, "engine_load": 20.1, "intake_temp": 33.1},
+      {"t": 1.8, "rpm": 715, "coolant_temp": 89.2, "stft_b1": 23.1, "ltft_b1": 22.4, "maf": 1.98, "map": 33.1, "throttle": 2.9, "voltage": 14.14, "speed": 0, "engine_load": 19.2, "intake_temp": 33.2},
+      {"t": 2.7, "rpm": 760, "coolant_temp": 89.3, "stft_b1": 20.8, "ltft_b1": 22.6, "maf": 2.14, "map": 34.3, "throttle": 3.3, "voltage": 14.11, "speed": 0, "engine_load": 20.5, "intake_temp": 33.2},
+      {"t": 3.6, "rpm": 733, "coolant_temp": 89.3, "stft_b1": 19.6, "ltft_b1": 22.2, "maf": 2.05, "map": 33.7, "throttle": 3.0, "voltage": 14.09, "speed": 0, "engine_load": 19.8, "intake_temp": 33.3},
+      {"t": 4.5, "rpm": 748, "coolant_temp": 89.4, "stft_b1": 24.0, "ltft_b1": 22.9, "maf": 2.10, "map": 34.2, "throttle": 3.2, "voltage": 14.13, "speed": 0, "engine_load": 20.3, "intake_temp": 33.4},
+      {"t": 5.4, "rpm": 722, "coolant_temp": 89.5, "stft_b1": 22.8, "ltft_b1": 23.0, "maf": 2.01, "map": 33.5, "throttle": 3.0, "voltage": 14.10, "speed": 0, "engine_load": 19.6, "intake_temp": 33.4},
+      {"t": 6.3, "rpm": 755, "coolant_temp": 89.5, "stft_b1": 21.5, "ltft_b1": 22.7, "maf": 2.12, "map": 34.1, "throttle": 3.1, "voltage": 14.12, "speed": 0, "engine_load": 20.2, "intake_temp": 33.5},
+      {"t": 7.2, "rpm": 1720, "coolant_temp": 89.7, "stft_b1": 12.1, "ltft_b1": 21.9, "maf": 8.9, "map": 45.0, "throttle": 22.0, "voltage": 14.05, "speed": 38, "engine_load": 38.0, "intake_temp": 33.6},
+      {"t": 8.1, "rpm": 2240, "coolant_temp": 89.9, "stft_b1": 7.8, "ltft_b1": 21.4, "maf": 15.2, "map": 61.0, "throttle": 36.0, "voltage": 14.02, "speed": 58, "engine_load": 55.0, "intake_temp": 33.8},
+      {"t": 9.0, "rpm": 2680, "coolant_temp": 90.0, "stft_b1": 5.2, "ltft_b1": 20.8, "maf": 21.4, "map": 78.0, "throttle": 49.0, "voltage": 14.00, "speed": 76, "engine_load": 68.0, "intake_temp": 34.0},
+      {"t": 9.9, "rpm": 2960, "coolant_temp": 90.1, "stft_b1": 4.4, "ltft_b1": 20.2, "maf": 26.1, "map": 88.0, "throttle": 58.0, "voltage": 14.01, "speed": 91, "engine_load": 76.0, "intake_temp": 34.2},
+      {"t": 10.8, "rpm": 2380, "coolant_temp": 90.1, "stft_b1": 6.9, "ltft_b1": 20.6, "maf": 17.6, "map": 67.0, "throttle": 39.0, "voltage": 14.03, "speed": 83, "engine_load": 61.0, "intake_temp": 34.3},
+      {"t": 11.7, "rpm": 1500, "coolant_temp": 90.1, "stft_b1": 10.4, "ltft_b1": 21.0, "maf": 7.2, "map": 41.0, "throttle": 18.0, "voltage": 14.06, "speed": 55, "engine_load": 34.0, "intake_temp": 34.2},
+      {"t": 12.6, "rpm": 842, "coolant_temp": 90.2, "stft_b1": 18.7, "ltft_b1": 21.7, "maf": 2.21, "map": 35.2, "throttle": 3.4, "voltage": 14.09, "speed": 8, "engine_load": 21.0, "intake_temp": 34.2},
+      {"t": 13.5, "rpm": 742, "coolant_temp": 90.2, "stft_b1": 22.9, "ltft_b1": 22.2, "maf": 2.04, "map": 33.8, "throttle": 3.0, "voltage": 14.11, "speed": 0, "engine_load": 19.8, "intake_temp": 34.3},
+      {"t": 14.4, "rpm": 718, "coolant_temp": 90.2, "stft_b1": 24.1, "ltft_b1": 22.5, "maf": 1.97, "map": 33.0, "throttle": 2.9, "voltage": 14.12, "speed": 0, "engine_load": 19.3, "intake_temp": 34.3},
+      {"t": 15.3, "rpm": 751, "coolant_temp": 90.3, "stft_b1": 20.3, "ltft_b1": 22.6, "maf": 2.09, "map": 34.0, "throttle": 3.1, "voltage": 14.10, "speed": 0, "engine_load": 20.0, "intake_temp": 34.4}
+    ]
+  },
+  "expected_keywords": ["vacuum", "leak", "intake", "unmetered", "lean"]
+}

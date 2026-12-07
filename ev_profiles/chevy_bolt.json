@@ -1,0 +1,27 @@
+{
+  "id": "chevy_bolt",
+  "name": "Chevrolet Bolt EV / Bolt EUV (60-66 kWh)",
+  "make": "Chevrolet",
+  "models": ["Bolt EV 2017-2023", "Bolt EUV 2022-2023", "Opel Ampera-e"],
+  "confidence": "experimental",
+  "notes": "GM Mode 22 PIDs on the BECM/HPCM2 (7E4 -> 7EC), single-frame replies so cheap adapters are fine. PID list from community Torque Pro sheets; current scaling and sign should be verified while charging (current should be negative when charging).",
+  "adapter_notes": "Any ELM327 clone works. Car must be ON.",
+  "protocol": "6",
+  "current_sign": 1,
+  "nominal": {"cells": 96, "capacity_kwh": 66, "capacity_ah": 180, "voltage_max": 420},
+  "requests": [
+    {"id": "hv_voltage", "type": "uds", "header": "7E4", "response": "7EC", "request": "222885", "skip": 3, "poll": "live",
+     "signals": [{"key": "pack_voltage", "role": "pack_voltage", "unit": "V", "formula": "((A<<8)+B)/100"}]},
+    {"id": "hv_current", "type": "uds", "header": "7E4", "response": "7EC", "request": "222414", "skip": 3, "poll": "live",
+     "signals": [{"key": "pack_current", "role": "pack_current", "unit": "A", "formula": "((Signed(A)*256)+B)/-20"}]},
+    {"id": "soc_raw", "type": "uds", "header": "7E4", "response": "7EC", "request": "228334", "skip": 3, "poll": "live",
+     "signals": [{"key": "soc", "role": "soc", "label": "SOC (raw BECM)", "unit": "%", "formula": "A*100/255", "decimals": 1}]},
+    {"id": "batt_temp", "type": "uds", "header": "7E4", "response": "7EC", "request": "22434F", "skip": 3, "poll": "live",
+     "signals": [{"key": "batt_temp", "role": "batt_temp_max", "label": "Battery Temperature", "unit": "°C", "formula": "A-40"}]},
+    {"id": "aux_12v", "type": "at", "request": "ATRV", "poll": "live", "signals": [{"key": "aux_voltage", "role": "aux_voltage", "unit": "V"}]}
+  ],
+  "dtc_modules": [
+    {"name": "BECM/HPCM2", "header": "7E4", "response": "7EC"}
+  ],
+  "generic_dtc": true
+}

@@ -1,0 +1,59 @@
+{
+  "id": "bad_maf_sensor",
+  "name": "Contaminated / Failing MAF Sensor",
+  "description": "MAF output is erratic and does not track throttle or RPM. The PCM over-fuels from inflated airflow reports: LTFT pinned near -15% and P0101/P0172 are stored.",
+  "vehicle": {
+    "year": "2018",
+    "make": "Chevrolet",
+    "model": "Silverado 1500",
+    "engine": "5.3L V8 L83",
+    "mileage": "171,300 km"
+  },
+  "symptoms": "Black smoke from the exhaust under acceleration, rough idle, poor fuel economy, and occasional surging. A reusable oiled air filter was cleaned recently and the MAF was reused.",
+  "dtcs": {
+    "stored": [
+      {"code": "P0101", "description": "Mass Air Flow (MAF) Circuit Range/Performance"},
+      {"code": "P0172", "description": "System Too Rich (Bank 1)"}
+    ],
+    "pending": []
+  },
+  "freeze_frame": {
+    "dtc": {"code": "P0172", "description": "System Too Rich (Bank 1)"},
+    "data": {
+      "DTC_RPM": {"value": 1480, "unit": "rpm"},
+      "DTC_SPEED": {"value": 48, "unit": "km/h"},
+      "DTC_COOLANT_TEMP": {"value": 91, "unit": "°C"},
+      "DTC_ENGINE_LOAD": {"value": 44.0, "unit": "%"},
+      "DTC_SHORT_FUEL_TRIM_1": {"value": -14.8, "unit": "%"},
+      "DTC_LONG_FUEL_TRIM_1": {"value": -15.2, "unit": "%"},
+      "DTC_MAF": {"value": 38.6, "unit": "g/s"},
+      "DTC_INTAKE_PRESSURE": {"value": 46, "unit": "kPa"},
+      "DTC_THROTTLE_POS": {"value": 18.0, "unit": "%"},
+      "DTC_INTAKE_TEMP": {"value": 35, "unit": "°C"}
+    }
+  },
+  "timeline": {
+    "interval_ms": 850,
+    "rows": [
+      {"t": 0.0, "rpm": 760, "coolant_temp": 91.0, "stft_b1": -14.1, "ltft_b1": -15.0, "maf": 2.1, "map": 34.0, "throttle": 4.0, "voltage": 14.18, "speed": 0, "engine_load": 21.0, "intake_temp": 35.0},
+      {"t": 0.85, "rpm": 810, "coolant_temp": 91.1, "stft_b1": -9.8, "ltft_b1": -15.1, "maf": 18.6, "map": 35.0, "throttle": 4.2, "voltage": 14.19, "speed": 0, "engine_load": 24.0, "intake_temp": 35.1, "note": "MAF spike at steady idle"},
+      {"t": 1.7, "rpm": 742, "coolant_temp": 91.2, "stft_b1": -15.0, "ltft_b1": -15.1, "maf": 3.4, "map": 33.8, "throttle": 4.0, "voltage": 14.18, "speed": 0, "engine_load": 20.8, "intake_temp": 35.1},
+      {"t": 2.55, "rpm": 1280, "coolant_temp": 91.2, "stft_b1": -12.0, "ltft_b1": -15.2, "maf": 36.8, "map": 43.0, "throttle": 17.5, "voltage": 14.16, "speed": 22, "engine_load": 39.0, "intake_temp": 35.2, "note": "MAF far above expected for 17% throttle"},
+      {"t": 3.4, "rpm": 1310, "coolant_temp": 91.3, "stft_b1": -14.9, "ltft_b1": -15.2, "maf": 5.2, "map": 44.0, "throttle": 17.8, "voltage": 14.15, "speed": 25, "engine_load": 41.0, "intake_temp": 35.2, "note": "MAF collapse while throttle steady"},
+      {"t": 4.25, "rpm": 1340, "coolant_temp": 91.3, "stft_b1": -10.2, "ltft_b1": -15.3, "maf": 41.0, "map": 45.0, "throttle": 18.0, "voltage": 14.14, "speed": 27, "engine_load": 43.0, "intake_temp": 35.3},
+      {"t": 5.1, "rpm": 1460, "coolant_temp": 91.4, "stft_b1": -15.6, "ltft_b1": -15.3, "maf": 9.1, "map": 46.0, "throttle": 18.5, "voltage": 14.13, "speed": 31, "engine_load": 45.0, "intake_temp": 35.3},
+      {"t": 5.95, "rpm": 1550, "coolant_temp": 91.4, "stft_b1": -8.4, "ltft_b1": -15.4, "maf": 45.2, "map": 48.0, "throttle": 21.0, "voltage": 14.12, "speed": 36, "engine_load": 48.0, "intake_temp": 35.4},
+      {"t": 6.8, "rpm": 1490, "coolant_temp": 91.5, "stft_b1": -16.0, "ltft_b1": -15.4, "maf": 4.8, "map": 47.0, "throttle": 20.8, "voltage": 14.12, "speed": 38, "engine_load": 47.0, "intake_temp": 35.4},
+      {"t": 7.65, "rpm": 1510, "coolant_temp": 91.5, "stft_b1": -9.1, "ltft_b1": -15.5, "maf": 39.5, "map": 47.0, "throttle": 21.0, "voltage": 14.11, "speed": 39, "engine_load": 48.0, "intake_temp": 35.5},
+      {"t": 8.5, "rpm": 1420, "coolant_temp": 91.6, "stft_b1": -15.8, "ltft_b1": -15.5, "maf": 6.7, "map": 46.0, "throttle": 20.5, "voltage": 14.10, "speed": 40, "engine_load": 46.0, "intake_temp": 35.5},
+      {"t": 9.35, "rpm": 2200, "coolant_temp": 91.6, "stft_b1": -11.2, "ltft_b1": -15.6, "maf": 52.0, "map": 61.0, "throttle": 34.0, "voltage": 14.08, "speed": 55, "engine_load": 62.0, "intake_temp": 35.6},
+      {"t": 10.2, "rpm": 2180, "coolant_temp": 91.6, "stft_b1": -16.3, "ltft_b1": -15.6, "maf": 11.2, "map": 60.0, "throttle": 34.2, "voltage": 14.07, "speed": 57, "engine_load": 61.0, "intake_temp": 35.6},
+      {"t": 11.05, "rpm": 2210, "coolant_temp": 91.7, "stft_b1": -8.8, "ltft_b1": -15.7, "maf": 49.0, "map": 61.0, "throttle": 34.0, "voltage": 14.06, "speed": 59, "engine_load": 63.0, "intake_temp": 35.7},
+      {"t": 11.9, "rpm": 2240, "coolant_temp": 91.7, "stft_b1": -17.0, "ltft_b1": -15.7, "maf": 8.4, "map": 62.0, "throttle": 35.0, "voltage": 14.05, "speed": 60, "engine_load": 64.0, "intake_temp": 35.7},
+      {"t": 12.75, "rpm": 900, "coolant_temp": 91.8, "stft_b1": -14.4, "ltft_b1": -15.8, "maf": 2.6, "map": 36.0, "throttle": 5.0, "voltage": 14.10, "speed": 14, "engine_load": 27.0, "intake_temp": 35.8},
+      {"t": 13.6, "rpm": 755, "coolant_temp": 91.8, "stft_b1": -15.2, "ltft_b1": -15.8, "maf": 2.0, "map": 34.0, "throttle": 4.0, "voltage": 14.14, "speed": 0, "engine_load": 21.0, "intake_temp": 35.8},
+      {"t": 14.45, "rpm": 780, "coolant_temp": 91.9, "stft_b1": -14.8, "ltft_b1": -15.9, "maf": 28.0, "map": 34.2, "throttle": 4.1, "voltage": 14.15, "speed": 0, "engine_load": 22.0, "intake_temp": 35.9, "note": "erratic MAF at idle again"}
+    ]
+  },
+  "expected_keywords": ["maf", "mass air flow", "mass air", "sensor", "rich", "contaminated"]
+}
