@@ -33,6 +33,8 @@ load_dotenv(ENV_PATH)
 import ev_service  # noqa: E402
 from ai_service import ai  # noqa: E402  (needs env loaded first)
 from obd_service import BAUD_OPTIONS, OBDService, service  # noqa: E402
+import data_fetcher  # noqa: E402
+import replay_service  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("app")
@@ -90,6 +92,11 @@ class ConnectReq(BaseModel):
     simulator: bool = False
     vehicle_type: str = "ice"          # "ice" (gas/diesel/hybrid OBD-II) or "ev"
     ev_profile: Optional[str] = None   # id of a JSON profile in ev_profiles/
+    test_data: bool = False            # Test Data / CSV replay mode
+    scenario: Optional[str] = None     # test_data/scenarios/<id>.json
+    dataset: Optional[str] = None      # filename in test_data/external/
+    csv_text: Optional[str] = None     # uploaded CSV contents
+    csv_name: Optional[str] = None
 
 
 class RawReq(BaseModel):
@@ -109,6 +116,20 @@ class DiagnoseReq(BaseModel):
     vehicle: Vehicle = Vehicle()
     symptoms: str = ""
     snapshot: Optional[Dict[str, Any]] = None
+    enrichment: Optional[Dict[str, Any]] = None
+    use_enrichment: bool = True
+
+
+class TestDataLoadReq(BaseModel):
+    scenario: Optional[str] = None
+    dataset: Optional[str] = None
+    csv_text: Optional[str] = None
+    csv_filename: str = "uploaded.csv"
+
+
+class ReplayControlReq(BaseModel):
+    action: str = "step"
+    index: Optional[int] = None
 
 
 class ChatReq(BaseModel):
@@ -151,7 +172,9 @@ def api_status():
 @app.post("/api/connect")
 def api_connect(req: ConnectReq):
     try:
-        return service.connect(req.port, req.baud, req.simulator, req.vehicle_type, req.ev_profile)
+        return service.connect(req.port, req.baud, req.simulator, req.vehicle_type, req.ev_profile,
+                               test_data=req.test_data, scenario=req.scenario, dataset=req.dataset,
+                               csv_text=req.csv_text, csv_name=req.csv_name)
     except Exception as e:  # never crash the server on flaky adapters
         log.exception("connect failed")
         service.disconnect()
@@ -171,6 +194,89 @@ def api_ev_profiles():
 def api_disconnect():
     last_scan.clear()
     return service.disconnect()
+
+
+# --------------------------------------------------------------------------
+# Test Data / CSV replay
+# --------------------------------------------------------------------------
+@app.get("/api/testdata/scenarios")
+def api_testdata_scenarios():
+    scenarios = replay_service.list_scenarios()
+    return {"scenarios": scenarios, "count": len(scenarios)}
+
+
+@app.get("/api/testdata/datasets")
+def api_testdata_datasets():
+    items = data_fetcher.list_external_datasets()
+    return {
+        "datasets": items,
+        "count": len(items),
+        "directory": str(data_fetcher.EXTERNAL_DIR.relative_to(BASE_DIR))
+        if data_fetcher.EXTERNAL_DIR.is_relative_to(BASE_DIR) else str(data_fetcher.EXTERNAL_DIR),
+        "hint": "Run 'python data_fetcher.py' to populate public GitHub OBD-II logs.",
+    }
+
+
+@app.get("/api/testdata/state")
+def api_testdata_state():
+    return {"status": service.status(), "test_data": service.replay_info()}
+
+
+@app.post("/api/testdata/load")
+def api_testdata_load(req: TestDataLoadReq):
+    if not any([req.scenario, req.dataset, req.csv_text]):
+        raise HTTPException(400, "Choose a scenario, a fetched dataset, or upload CSV text.")
+    try:
+        res = service.load_test_data(scenario=req.scenario, dataset=req.dataset,
+                                     csv_text=req.csv_text, csv_name=req.csv_filename)
+    except Exception as e:
+        log.exception("test data load failed")
+        raise HTTPException(400, str(e))
+    if res.get("error"):
+        raise HTTPException(400, res["error"])
+    last_scan.clear()
+    last_scan.update(res.get("scan") or {})
+    return res
+
+
+@app.post("/api/testdata/upload")
+def api_testdata_upload(req: TestDataLoadReq):
+    if not req.csv_text:
+        raise HTTPException(400, "No CSV content supplied.")
+    return api_testdata_load(req)
+
+
+@app.post("/api/testdata/control")
+def api_testdata_control(req: ReplayControlReq):
+    res = service.replay_control(req.action, req.index)
+    if res.get("error"):
+        raise HTTPException(400, res["error"])
+    return res
+
+
+@app.get("/api/testdata/current")
+def api_testdata_current():
+    res = service.replay_scan()
+    if res.get("error"):
+        raise HTTPException(400, res["error"])
+    return res
+
+
+# --------------------------------------------------------------------------
+# NHTSA enrichment
+# --------------------------------------------------------------------------
+@app.get("/api/vehicle/enrichment")
+async def api_vehicle_enrichment(vin: str = "", make: str = "", model: str = "",
+                                 year: str = "", refresh: bool = False):
+    vehicle = {"vin": vin.strip(), "make": make.strip(), "model": model.strip(), "year": year.strip()}
+    if not (vehicle["vin"] or (vehicle["make"] and vehicle["model"] and vehicle["year"])):
+        raise HTTPException(400, "Provide a VIN or year + make + model.")
+    try:
+        result = await asyncio.to_thread(data_fetcher.enrich_vehicle, vehicle, force=refresh, timeout=12.0)
+    except Exception as e:
+        log.warning("NHTSA enrichment failed: %s", e)
+        raise HTTPException(502, f"NHTSA lookup failed: {e}")
+    return result
 
 
 # --------------------------------------------------------------------------
@@ -244,13 +350,26 @@ def api_raw(req: RawReq):
 @app.post("/api/diagnose")
 def api_diagnose(req: DiagnoseReq):
     snapshot = req.snapshot or (dict(last_scan) if last_scan else None)
-    if snapshot is None and service.mode in ("simulator", "obd"):
+    if snapshot is None and service.mode in ("simulator", "obd", "test_data"):
         snapshot = service.full_scan()
         if "error" not in snapshot:
             last_scan.update(snapshot)
     vehicle = req.vehicle.model_dump()
+
+    # Live NHTSA context: recalls + owner complaints are injected into the
+    # Gemini prompt.  Cached responses keep this fast and work offline.
+    enrichment = req.enrichment
+    if enrichment is None and req.use_enrichment:
+        has_ymm = bool(vehicle.get("year") and vehicle.get("make") and vehicle.get("model"))
+        if vehicle.get("vin") or has_ymm:
+            try:
+                enrichment = data_fetcher.enrich_vehicle(vehicle, timeout=10.0)
+            except Exception as e:
+                log.warning("NHTSA enrichment skipped: %s", e)
+                enrichment = {"errors": [str(e)]}
+
     try:
-        diagnosis = ai.diagnose(vehicle, req.symptoms, snapshot or {})
+        diagnosis = ai.diagnose(vehicle, req.symptoms, snapshot or {}, enrichment)
     except Exception as e:
         log.warning("diagnose failed: %s", e)
         raise HTTPException(status_code=502, detail=str(e))
@@ -261,6 +380,7 @@ def api_diagnose(req: DiagnoseReq):
         "vehicle": vehicle,
         "symptoms": req.symptoms,
         "snapshot": snapshot or {},
+        "enrichment": enrichment,
         "diagnosis": diagnosis,
         "chat": [],
         "model": ai.model,
@@ -270,7 +390,8 @@ def api_diagnose(req: DiagnoseReq):
         data["sessions"].insert(0, session)
         data["sessions"] = data["sessions"][:200]
         store.save(data)
-    return {"session_id": session["id"], "diagnosis": diagnosis, "snapshot": snapshot}
+    return {"session_id": session["id"], "diagnosis": diagnosis,
+            "snapshot": snapshot, "enrichment": enrichment}
 
 
 @app.post("/api/chat")
@@ -280,7 +401,7 @@ def api_chat(req: ChatReq):
     sess = next((s for s in data["sessions"] if s["id"] == req.session_id), None)
     if not sess:
         raise HTTPException(404, "Session not found - run 'Diagnose with AI' first.")
-    context = ai.build_context(sess["vehicle"], sess["symptoms"], sess["snapshot"])
+    context = ai.build_context(sess["vehicle"], sess["symptoms"], sess["snapshot"], sess.get("enrichment"))
     try:
         reply = ai.chat(context, sess["diagnosis"], sess.get("chat", []), req.message)
     except Exception as e:

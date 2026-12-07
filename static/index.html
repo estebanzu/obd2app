@@ -68,6 +68,30 @@ textarea{resize:vertical;min-height:84px}
 .toggle input:checked+i{background:var(--info)}
 .toggle input:checked+i:before{transform:translateX(20px)}
 .hint{font-size:11.5px;color:var(--muted);margin-top:8px}
+/* ---------- test data / csv replay ---------- */
+.seg.src{grid-template-columns:1fr 1fr;margin-bottom:12px}
+#testDataBox{margin-top:4px}
+.tdrow{display:flex;gap:8px;align-items:center;margin-top:10px}
+.tdrow .btn{flex:none}
+.file{position:relative;overflow:hidden}
+.file input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+.replay{margin-top:12px;padding:10px;border-radius:10px;background:#0c1017;border:1px solid #223049}
+.replay .row{gap:6px}
+.replay .row .btn{flex:1;padding:6px 8px;font-size:12px}
+.replay input[type=range]{width:100%;margin:12px 0 6px;accent-color:var(--accent)}
+.replay-meta{display:flex;gap:10px;align-items:center;font:11.5px var(--mono);color:var(--muted);min-height:16px}
+.replay-meta .note{flex:1;color:var(--warn);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.replay .badge{font-size:10.5px}
+.td-desc{font-size:11.5px;color:var(--muted);line-height:1.45;margin-top:6px;border-left:2px solid #2b3547;padding-left:8px}
+.nhtsa{margin-top:10px;padding:10px;border-radius:10px;background:#0c1017;border:1px solid #223049;font-size:12px;max-height:260px;overflow:auto}
+.nhtsa .rec{padding:6px 0;border-bottom:1px solid #1a212d}
+.nhtsa .rec:last-child{border-bottom:0}
+.nhtsa .rec b{color:#fff}
+.nhtsa .comp{color:var(--accent2)}
+.nhtsa .muted{color:var(--muted)}
+.nhtsa .tops{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.nhtsa .tops .badge{font-size:10.5px}
+.file-hint{font-size:11px;color:var(--muted);margin-top:5px}
 /* ---------- gauges ---------- */
 .gauges{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .gauge{position:relative;background:#0c1017;border:1px solid var(--line);border-radius:12px;padding:10px 12px 8px;overflow:hidden}
@@ -187,34 +211,74 @@ table.kv td:last-child{text-align:right;font-family:var(--mono)}
   <!-- ================= SIDEBAR ================= -->
   <aside>
     <section class="card">
-      <h2>🔌 Adapter Connection</h2>
-      <div class="seg" id="vtypeSeg">
-        <button type="button" data-vt="ice" class="active">⛽ Gas / Hybrid</button>
-        <button type="button" data-vt="ev">⚡ Electric (EV)</button>
+      <h2>🔌 Data Source</h2>
+      <div class="seg src" id="sourceSeg">
+        <button type="button" data-src="live" class="active">🔌 Live ELM327</button>
+        <button type="button" data-src="testdata">🎞 Test Data / CSV</button>
       </div>
-      <div id="evProfileBox" style="display:none">
-        <label for="evProfile">EV Decoding Profile <span class="badge" id="evConfBadge"></span></label>
-        <div class="row">
-          <select id="evProfile"><option value="">Loading profiles…</option></select>
-          <button class="btn icon" id="btnReloadEv" title="Reload ev_profiles/*.json">⟳</button>
+      <div id="vtypeWrap">
+        <div class="seg" id="vtypeSeg">
+          <button type="button" data-vt="ice" class="active">⛽ Gas / Hybrid</button>
+          <button type="button" data-vt="ev">⚡ Electric (EV)</button>
         </div>
-        <div class="ev-note" id="evNote" style="display:none"></div>
+        <div id="evProfileBox" style="display:none">
+          <label for="evProfile">EV Decoding Profile <span class="badge" id="evConfBadge"></span></label>
+          <div class="row">
+            <select id="evProfile"><option value="">Loading profiles…</option></select>
+            <button class="btn icon" id="btnReloadEv" title="Reload ev_profiles/*.json">⟳</button>
+          </div>
+          <div class="ev-note" id="evNote" style="display:none"></div>
+        </div>
       </div>
-      <label for="port">COM Port (ELM327)</label>
-      <div class="row">
-        <select id="port"><option value="">Scanning…</option></select>
-        <button class="btn icon" id="btnRefresh" title="Rescan ports">⟳</button>
+      <div id="liveControls">
+        <label for="port">COM Port (ELM327)</label>
+        <div class="row">
+          <select id="port"><option value="">Scanning…</option></select>
+          <button class="btn icon" id="btnRefresh" title="Rescan ports">⟳</button>
+        </div>
+        <label for="baud">Baud Rate</label>
+        <select id="baud">
+          <option value="auto">Auto-detect</option>
+          <option value="38400">38400 (most clones)</option>
+          <option value="115200">115200</option>
+        </select>
+        <div class="switch">
+          <div><b>Demo / Simulator Mode</b><span id="simDesc">Fake lean + misfire vehicle for desk testing</span></div>
+          <label class="toggle" style="margin:0"><input type="checkbox" id="simToggle"><i></i></label>
+        </div>
       </div>
-      <label for="baud">Baud Rate</label>
-      <select id="baud">
-        <option value="auto">Auto-detect</option>
-        <option value="38400">38400 (most clones)</option>
-        <option value="115200">115200</option>
-      </select>
-      <div class="switch">
-        <div><b>Demo / Simulator Mode</b><span id="simDesc">Fake lean + misfire vehicle for desk testing</span></div>
-        <label class="toggle" style="margin:0"><input type="checkbox" id="simToggle"><i></i></label>
+
+      <div id="testDataBox" style="display:none">
+        <label for="tdScenario">Built-in fault scenario</label>
+        <select id="tdScenario"><option value="">Loading scenarios…</option></select>
+        <div class="td-desc" id="tdScenarioDesc">Choose a realistic fault with DTCs, freeze frame and a PID timeline.</div>
+        <label for="tdDataset">Fetched GitHub / external CSV log</label>
+        <div class="row">
+          <select id="tdDataset"><option value="">Loading datasets…</option></select>
+          <button class="btn icon" id="btnTdRefresh" title="Reload scenarios and fetched datasets">⟳</button>
+        </div>
+        <label class="btn file" style="width:100%;margin-top:10px">📂 Upload a custom .csv
+          <input type="file" id="tdFile" accept=".csv,text/csv">
+        </label>
+        <div class="file-hint" id="tdFileHint">Car Scanner, Torque Pro or GitHub OBD-II logs. Columns like RPM, MAF, SHORT_FUEL_TRIM_1 and ELM_VOLTAGE are auto-detected.</div>
+        <div class="tdrow">
+          <button class="btn primary" id="btnTdLoad" style="flex:1">▶ Load &amp; Stream</button>
+          <button class="btn icon" id="btnTdUpload" title="Load the selected CSV file">📥</button>
+        </div>
+        <div class="replay" id="replayBox" style="display:none">
+          <div class="row">
+            <button class="btn sm" id="btnTdBack" title="Previous row">⏮</button>
+            <button class="btn sm primary" id="btnTdPlay">▶ Play</button>
+            <button class="btn sm" id="btnTdPause">⏸ Pause</button>
+            <button class="btn sm" id="btnTdStep" title="Next row">⏭</button>
+          </div>
+          <input type="range" id="tdScrub" min="0" max="0" value="0" step="1">
+          <div class="replay-meta">
+            <span id="tdPos">0 / 0</span><span id="tdTime">t=0 s</span><span class="note" id="tdNote"></span>
+          </div>
+        </div>
       </div>
+
       <div class="row" style="margin-top:12px">
         <button class="btn primary" id="btnConnect" style="flex:1">Connect</button>
         <button class="btn" id="btnDisconnect" style="flex:1" disabled>Disconnect</button>
@@ -237,6 +301,11 @@ table.kv td:last-child{text-align:right;font-family:var(--mono)}
         <div><label for="vMileage">Mileage</label><input type="text" id="vMileage" placeholder="142,000 mi"></div>
         <div><label for="vVin">VIN (optional)</label><input type="text" id="vVin" placeholder="1FTFW1…"></div>
       </div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn sm" id="btnNhtsa" style="flex:1">🔎 NHTSA Recalls &amp; Complaints</button>
+        <span class="badge" id="nhtsaBadge"></span>
+      </div>
+      <div class="nhtsa" id="nhtsaBox" style="display:none"></div>
     </section>
 
     <section class="card">
@@ -354,7 +423,7 @@ Note: ATZ / ATSH change adapter state — reconnect afterwards before running a 
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-const state = { status:{mode:"disconnected"}, es:null, scan:null, sessionId:null, hist:{}, stats:{}, profiles:[], evProfiles:[], vehicleType:"ice", gaugeSet:"ice" };
+const state = { status:{mode:"disconnected"}, es:null, scan:null, sessionId:null, hist:{}, stats:{}, profiles:[], evProfiles:[], vehicleType:"ice", gaugeSet:"ice", dataSource:"live", tdScenarios:[], tdDatasets:[], replay:null, enrichment:null };
 
 /* ---------------- helpers ---------------- */
 function toast(msg, type="info", ms=4500){
@@ -530,20 +599,162 @@ function resetGauges(){
   });
 }
 
+/* ---------------- test data / CSV replay ---------------- */
+function showLivePids(pids){
+  Object.entries(pids || {}).forEach(([k, p]) => updateGauge(k, p));
+}
+function setDataSource(src, apply=true){
+  state.dataSource = src === "testdata" ? "testdata" : "live";
+  document.querySelectorAll("#sourceSeg button").forEach(b => b.classList.toggle("active", b.dataset.src === state.dataSource));
+  const td = state.dataSource === "testdata";
+  $("testDataBox").style.display = td ? "" : "none";
+  $("liveControls").style.display = td ? "none" : "";
+  $("vtypeWrap").style.display = td ? "none" : "";
+  $("btnConnect").textContent = td ? "▶ Load & Stream" : "Connect";
+  if (td){
+    $("connHint").textContent = "Test Data mode replays built-in fault scenarios or CSV logs through the same gauges, scan and AI diagnostician — no adapter required.";
+  } else {
+    $("connHint").textContent = state.vehicleType === "ev"
+      ? "Car must be ON / READY. Drop custom JSON profiles in ev_profiles/ and click ⟳."
+      : "Tip: ELM327 v2.1 clones can take 10–30 s to negotiate the protocol. Turn the ignition ON first.";
+  }
+  if (apply && !td) updateReplayUI(null);
+}
+function renderTdScenarioDesc(){
+  const s = state.tdScenarios.find(x => x.id === $("tdScenario").value);
+  if (!s){ $("tdScenarioDesc").textContent = "No scenario selected."; return; }
+  const codes = [...(s.stored_dtcs || []), ...(s.pending_dtcs || [])].map(d => `<code>${esc(d.code)}</code>`).join(" ") || '<span class="badge green">no DTCs</span>';
+  $("tdScenarioDesc").innerHTML = `${esc(s.description || "")}<div style="margin-top:6px">${codes} <span class="badge">${s.row_count} rows</span> <span class="badge">${s.interval_ms} ms</span></div>`;
+}
+async function loadTdScenarios(){
+  try{
+    const d = await api("/api/testdata/scenarios");
+    state.tdScenarios = d.scenarios || [];
+    const sel = $("tdScenario"), prev = sel.value;
+    sel.innerHTML = state.tdScenarios.map(s =>
+      `<option value="${esc(s.id)}">${esc(s.name)}${s.dtc_count ? " · " + s.dtc_count + " DTC" : " · healthy"}</option>`
+    ).join("") || '<option value="">No scenarios found</option>';
+    if (prev && state.tdScenarios.some(s => s.id === prev)) sel.value = prev;
+    renderTdScenarioDesc();
+  }catch(e){ toast("Failed to load scenarios: " + e.message, "err"); }
+}
+async function loadTdDatasets(){
+  try{
+    const d = await api("/api/testdata/datasets");
+    state.tdDatasets = (d.datasets || []).filter(x => x.kind !== "reference");
+    const sel = $("tdDataset"), prev = sel.value;
+    const opts = state.tdDatasets.map(x =>
+      `<option value="${esc(x.file)}">${esc(x.file)}${x.rows != null ? " · " + x.rows + " rows" : ""}</option>`
+    ).join("");
+    sel.innerHTML = '<option value="">— none / use scenario —</option>' + opts;
+    if (prev && state.tdDatasets.some(x => x.file === prev)) sel.value = prev;
+    if (!state.tdDatasets.length){
+      $("tdDataset").title = "No fetched datasets yet — run: python data_fetcher.py";
+    }
+  }catch(e){ /* non-fatal */ }
+}
+function updateReplayUI(replay){
+  state.replay = replay || null;
+  const box = $("replayBox");
+  if (!replay || state.status.mode !== "test_data"){ box.style.display = "none"; return; }
+  box.style.display = "";
+  const max = Math.max(0, (replay.row_count || 1) - 1);
+  const scrub = $("tdScrub");
+  scrub.max = max;
+  if (document.activeElement !== scrub) scrub.value = Math.min(replay.row_index || 0, max);
+  $("tdPos").textContent = `row ${(replay.row_index || 0) + 1} / ${replay.row_count || 0}`;
+  $("tdTime").textContent = replay.t != null ? `t=${(+replay.t).toFixed(1)} s` : "t=--";
+  $("tdNote").textContent = replay.note || "";
+  $("btnTdPlay").textContent = replay.playing ? "▶ Playing" : "▶ Play";
+  $("btnTdPlay").classList.toggle("primary", !replay.playing);
+  $("btnTdPause").classList.toggle("primary", !!replay.playing);
+}
+function applyTdLoad(res){
+  state.replay = (res.scan && res.scan.replay) || res.test_data || null;
+  applyStatus(res);
+  if (res.scan){ renderScan(res.scan); state.scan = res.scan; }
+  updateReplayUI(state.replay);
+  showLivePids((res.scan || {}).live_pids || {});
+}
+async function loadTestData(){
+  const btn = $("btnTdLoad");
+  const dataset = $("tdDataset").value;
+  const scenario = $("tdScenario").value || "healthy_baseline";
+  if (!dataset && !scenario){ toast("Choose a scenario or a CSV dataset first.", "warn"); return; }
+  busy(btn, true, "Loading…");
+  try{
+    const body = dataset ? {dataset} : {scenario};
+    const res = await api("/api/testdata/load", {method:"POST", body});
+    applyTdLoad(res);
+    const meta = res.test_data || {};
+    toast(`Loaded ${meta.label || "test data"} · ${meta.row_count || 0} rows`, "ok");
+    term(`--- test data loaded: ${meta.label || ""} (${meta.row_count || 0} rows) ---`, "i");
+  }catch(e){ busy(btn, false); toast("Test data load failed: " + e.message, "err", 8000); return; }
+  busy(btn, false);
+}
+async function connectTestData(){
+  const btn = $("btnConnect");
+  const dataset = $("tdDataset").value;
+  const scenario = $("tdScenario").value || "healthy_baseline";
+  busy(btn, true, "Loading…");
+  try{
+    const res = await api("/api/connect", {method:"POST", body: dataset ? {test_data:true, dataset} : {test_data:true, scenario}});
+    if (res.error) throw new Error(res.error);
+    applyTdLoad(res);
+    toast(res.message || "Test Data mode active", "ok");
+    term(res.message || "test data active", "i");
+  }catch(e){ toast("Test data load failed: " + e.message, "err", 8000); applyStatus(state.status); }
+  finally{ busy(btn, false); }
+}
+async function uploadTdCsv(){
+  const file = $("tdFile").files && $("tdFile").files[0];
+  if (!file){ toast("Choose a .csv file first.", "warn"); return; }
+  const btn = $("btnTdUpload"); busy(btn, true, "Uploading…");
+  try{
+    const text = await file.text();
+    const res = await api("/api/testdata/upload", {method:"POST", body:{csv_text:text, csv_filename:file.name}});
+    applyTdLoad(res);
+    toast(`CSV loaded: ${file.name} · ${(res.test_data || {}).row_count || 0} rows`, "ok");
+  }catch(e){ toast("CSV upload failed: " + e.message, "err", 8000); }
+  finally{ busy(btn, false); }
+}
+async function replayAction(action, index){
+  try{
+    const res = await api("/api/testdata/control", {method:"POST", body:{action, index}});
+    state.scan = res;
+    renderScan(res);
+    showLivePids(res.live_pids || {});
+    updateReplayUI(res.replay);
+    if (action === "play" && !state.es) startStream();
+  }catch(e){ toast("Playback error: " + e.message, "err"); }
+}
+
 /* ---------------- live stream (SSE) ---------------- */
 function startStream(){
   stopStream();
-  const es = new EventSource("/api/telemetry?interval=" + (state.status.mode === "simulator" ? 0.8 : 1));
+  const td = state.status.mode === "test_data";
+  const iv = td ? Math.max(0.25, ((state.replay && state.replay.interval_ms) || 800) / 1000)
+                : (state.status.mode === "simulator" ? 0.8 : 1);
+  const es = new EventSource("/api/telemetry?interval=" + iv);
   state.es = es;
-  $("liveBadge").textContent = "● live"; $("liveBadge").className = "tag badge green";
+  $("liveBadge").textContent = td ? "● replay" : "● live";
+  $("liveBadge").className = "tag badge green";
   es.onmessage = e => {
     let d; try { d = JSON.parse(e.data); } catch { return; }
     if (d.error){ $("liveBadge").textContent = "no data"; $("liveBadge").className = "tag badge red"; return; }
     const vt = d.vehicle_type || "ice";
     if (vt !== state.gaugeSet) buildGauges(vt);
-    $("liveBadge").textContent = vt === "ev" ? "● live EV" : "● live";
-    $("liveBadge").className = "tag badge green";
+    if (d.replay){
+      state.replay = d.replay;
+      updateReplayUI(d.replay);
+      $("liveBadge").textContent = d.replay.playing ? "● replay" : "● replay paused";
+      $("liveBadge").className = "tag badge" + (d.replay.playing ? " green" : "");
+    } else {
+      $("liveBadge").textContent = vt === "ev" ? "● live EV" : "● live";
+      $("liveBadge").className = "tag badge green";
+    }
     Object.entries(d.pids || {}).forEach(([k, p]) => updateGauge(k, p));
+    if (d.note) $("tdNote").textContent = d.note;
   };
   es.onerror = () => { $("liveBadge").textContent = "reconnecting…"; $("liveBadge").className = "tag badge"; };
 }
@@ -620,24 +831,32 @@ async function loadPorts(){
 }
 function applyStatus(s){
   state.status = s;
+  const td = s.mode === "test_data";
   const dot = $("statusDot");
-  dot.className = "dot" + ((s.mode === "obd" || s.mode === "ev") ? " on" : s.mode === "simulator" ? " sim" : s.mode === "raw" ? " raw" : "");
-  const label = {disconnected:"Not connected", simulator:"Simulator", obd:"Vehicle connected", ev:"EV connected", raw:"Adapter only (raw)"}[s.mode] || s.mode;
+  dot.className = "dot" + ((s.mode === "obd" || s.mode === "ev") ? " on" : (s.mode === "simulator" || td) ? " sim" : s.mode === "raw" ? " raw" : "");
+  const label = {disconnected:"Not connected", simulator:"Simulator", obd:"Vehicle connected", ev:"EV connected", raw:"Adapter only (raw)", test_data:"Test Data (replay)"}[s.mode] || s.mode;
   $("statusText").textContent = label + (s.port && s.mode !== "simulator" ? " · " + s.port : "") + (s.protocol ? " · " + s.protocol : "");
   $("statusPill").title = s.message || "";
   const car = s.car_connected, any = s.connected;
   if (any && s.vehicle_type) setVehicleType(s.vehicle_type, true);
   if (any && s.ev_profile && s.ev_profile.id) $("evProfile").value = s.ev_profile.id;
+  if (any) setDataSource(td ? "testdata" : "live", false);
+  if (any && !td){ state.replay = null; updateReplayUI(null); }
   $("btnScan").disabled = !car; $("btnClear").disabled = !car;
   $("btnDisconnect").disabled = !any; $("btnConnect").disabled = false;
   $("simToggle").disabled = any;
   $("evProfile").disabled = any;
   document.querySelectorAll("#vtypeSeg button").forEach(b => b.disabled = any);
-  $("port").disabled = $("baud").disabled = any || $("simToggle").checked;
-  $("termPort").textContent = any ? (s.mode === "simulator" ? "simulator" : s.port) : "offline";
-  if (car) startStream(); else { stopStream(); resetGauges(); }
+  document.querySelectorAll("#sourceSeg button").forEach(b => b.disabled = any);
+  $("port").disabled = $("baud").disabled = any || $("simToggle").checked || td;
+  const tdLocked = any && !td;
+  ["tdScenario","tdDataset","btnTdLoad","btnTdUpload","btnTdRefresh","tdFile"].forEach(id => { if ($(id)) $(id).disabled = tdLocked; });
+  ["btnTdPlay","btnTdPause","btnTdStep","btnTdBack","tdScrub"].forEach(id => { if ($(id)) $(id).disabled = !td; });
+  $("termPort").textContent = any ? (s.mode === "simulator" ? "simulator" : (td ? "test-data" : s.port)) : "offline";
+  if (car) startStream(); else { stopStream(); resetGauges(); updateReplayUI(null); }
 }
 async function connect(){
+  if (state.dataSource === "testdata") return connectTestData();
   const btn = $("btnConnect"); const sim = $("simToggle").checked;
   const vt = state.vehicleType, evp = $("evProfile").value;
   if (!sim && !$("port").value){ toast("Select a COM port or enable Simulator mode.", "warn"); return; }
@@ -824,6 +1043,56 @@ async function deleteProfile(){
   await api("/api/profiles/" + id, {method:"DELETE"}); $("profileSel").value = ""; await loadProfiles(); toast("Profile deleted");
 }
 
+/* ---------------- NHTSA enrichment ---------------- */
+function renderNhtsa(r){
+  if (!r) return;
+  state.enrichment = r;
+  const recs = r.recalls || [];
+  const comp = r.complaints || {};
+  const total = comp.total || 0;
+  $("nhtsaBadge").textContent = `${r.recalls_count || recs.length} recall(s) · ${total} complaint(s)` + (r.cached ? " · cached" : "");
+  $("nhtsaBadge").className = "badge " + ((r.recalls_count || recs.length) ? "red" : "green");
+  if (!recs.length && !total && !(r.vin && r.vin.make)){
+    $("nhtsaBadge").textContent = "no NHTSA data";
+    $("nhtsaBadge").className = "badge";
+  }
+  let html = "";
+  if (r.vin && (r.vin.make || r.vin.model)){
+    const vin = r.vin;
+    html += `<div class="rec muted">VIN: <b>${esc([vin.year, vin.make, vin.model, vin.trim].filter(Boolean).join(" "))}</b>${vin.engine ? " · " + esc(vin.engine) : ""}${vin.body_class ? " · " + esc(vin.body_class) : ""}</div>`;
+  }
+  if (recs.length){
+    html += `<div class="rec"><b>${recs.length} recall campaign(s)</b></div>`;
+    recs.slice(0, 8).forEach(x => {
+      html += `<div class="rec"><b>${esc(x.campaign || "campaign")}</b> <span class="comp">${esc(x.component || "")}</span><br><span class="muted">${esc((x.summary || "").slice(0, 240))}</span>${x.remedy ? `<br><span class="muted">Remedy: ${esc(x.remedy.slice(0, 160))}</span>` : ""}</div>`;
+    });
+    if (recs.length > 8) html += `<div class="rec muted">…and ${recs.length - 8} more</div>`;
+  }
+  if ((comp.top_components || []).length){
+    html += `<div class="rec"><b>Top owner complaints (${total} total)</b><div class="tops">` +
+      comp.top_components.map(c => `<span class="badge">${esc(c.component)} · ${c.count}</span>`).join("") + `</div></div>`;
+  }
+  if ((r.errors || []).length && !recs.length && !total){
+    html += `<div class="rec muted">${esc(r.errors.join(" · "))}</div>`;
+  }
+  $("nhtsaBox").innerHTML = html || '<div class="muted">No recalls or complaints returned for this vehicle.</div>';
+  $("nhtsaBox").style.display = "";
+}
+async function lookupNhtsa(){
+  const v = getVehicle();
+  if (!v.vin && !(v.year && v.make && v.model)){
+    toast("Enter a VIN or year + make + model first.", "warn"); return;
+  }
+  const btn = $("btnNhtsa"); busy(btn, true, "NHTSA…");
+  try{
+    const q = new URLSearchParams({vin:v.vin, make:v.make, model:v.model, year:v.year});
+    const r = await api("/api/vehicle/enrichment?" + q.toString());
+    renderNhtsa(r);
+    toast(`NHTSA: ${r.recalls_count || 0} recall(s), ${(r.complaints || {}).total || 0} complaint(s)` + (r.cached ? " (cached)" : ""), "ok");
+  }catch(e){ toast("NHTSA lookup failed: " + e.message, "err", 9000); }
+  finally{ busy(btn, false); }
+}
+
 /* ---------------- AI ---------------- */
 function renderChat(chat){
   $("msgs").innerHTML = "";
@@ -846,9 +1115,11 @@ async function diagnose(){
     const r = await api("/api/diagnose", {method:"POST", body:{vehicle:v, symptoms:$("symptoms").value, snapshot:state.scan}});
     state.sessionId = r.session_id;
     if (r.snapshot && Object.keys(r.snapshot).length && !state.scan) renderScan(r.snapshot);
+    if (r.enrichment) renderNhtsa(r.enrichment);
     $("aiOut").innerHTML = md(r.diagnosis);
     $("chatBox").style.display = ""; renderChat([]);
-    toast("Diagnosis complete — saved to history.", "ok");
+    const rec = (r.enrichment && r.enrichment.recalls_count) || 0;
+    toast("Diagnosis complete" + (rec ? ` · ${rec} NHTSA recall(s) cross-referenced` : "") + " — saved to history.", "ok");
   }catch(e){
     $("aiOut").innerHTML = `<div class="empty" style="color:#ff8a8b">AI request failed: ${esc(e.message)}</div>`;
     toast(e.message, "err", 9000);
@@ -945,6 +1216,19 @@ $("btnTermClear").onclick = () => $("term").innerHTML = "";
 $("quick").addEventListener("click", e => { if (e.target.classList.contains("chip")) termSend(e.target.textContent); });
 
 /* ---------------- wiring ---------------- */
+$("sourceSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled) setDataSource(b.dataset.src); });
+$("tdScenario").onchange = renderTdScenarioDesc;
+$("btnTdLoad").onclick = loadTestData;
+$("btnTdUpload").onclick = uploadTdCsv;
+$("btnTdRefresh").onclick = async () => { await Promise.all([loadTdScenarios(), loadTdDatasets()]); toast("Scenarios and datasets reloaded", "ok"); };
+$("btnTdPlay").onclick = () => replayAction("play");
+$("btnTdPause").onclick = () => replayAction("pause");
+$("btnTdStep").onclick = () => replayAction("step");
+$("btnTdBack").onclick = () => replayAction("prev");
+$("tdScrub").oninput = () => { $("tdPos").textContent = `row ${(+$("tdScrub").value) + 1} / ${state.replay ? state.replay.row_count : 0}`; };
+$("tdScrub").onchange = () => replayAction("seek", +$("tdScrub").value);
+$("btnNhtsa").onclick = lookupNhtsa;
+$("vVin").addEventListener("change", () => { if ($("vVin").value.trim().length >= 11) lookupNhtsa(); });
 $("vtypeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled) setVehicleType(b.dataset.vt); });
 $("evProfile").onchange = renderEvNote;
 $("btnReloadEv").onclick = async () => { await loadEvProfiles(); toast("EV profiles reloaded", "ok"); };
@@ -971,7 +1255,7 @@ window.addEventListener("beforeunload", stopStream);
 
 (async function init(){
   buildGauges("ice");
-  await Promise.all([loadPorts(), loadProfiles(), loadEvProfiles(), refreshSettings()]);
+  await Promise.all([loadPorts(), loadProfiles(), loadEvProfiles(), refreshSettings(), loadTdScenarios(), loadTdDatasets()]);
   try{ applyStatus(await api("/api/status")); }catch{}
   try{ const last = await api("/api/scan/last"); if (last && Object.keys(last).length) renderScan(last); }catch{}
 })();

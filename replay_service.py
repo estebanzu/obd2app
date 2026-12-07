@@ -356,7 +356,7 @@ class ReplayController:
         extras = self._extras_for(row)
         replay = self.replay_block(idx)
 
-        if self.kind == "scenario" and self.freeze_frame and self.freeze_frame.get("dtc"):
+        if self.kind == "scenario" and self.freeze_frame and self.freeze_frame.get("dtc") and not self.cleared:
             freeze = json.loads(json.dumps(self.freeze_frame))  # defensive copy
         else:
             data: Dict[str, Any] = {}

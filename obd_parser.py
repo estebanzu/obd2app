@@ -182,7 +182,15 @@ def decode_dtc_hex(text: str) -> List[str]:
     payload = _payload_after_mode(_hex_bytes(text), 0x43)
     if payload is None:
         payload = _payload_after_mode(_hex_bytes(text), 0x47)
+        is_mode07 = payload is not None
+    else:
+        is_mode07 = False
     if payload:
+        # Mode 03 prefixes the payload with the number of DTCs; Mode 07 does not.
+        if not is_mode07 and len(payload) % 2 == 1 and 0 < payload[0] <= 0x7F:
+            payload = payload[1:]
+        elif not is_mode07 and len(payload) >= 1 and payload[0] * 2 == len(payload) - 1:
+            payload = payload[1:]
         for i in range(0, len(payload) - 1, 2):
             a, b = payload[i], payload[i + 1]
             if a == 0 and b == 0:

@@ -350,6 +350,29 @@ def parse_number(value: Any) -> Optional[float]:
         return None
 
 
+def parse_time_value(value: Any, unit: str = "") -> Optional[float]:
+    """Parse a log timestamp (seconds, milliseconds or ``HH:MM:SS.sss``)."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    clock = re.fullmatch(r"(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)", text)
+    if clock:
+        hours = int(clock.group(1) or 0)
+        minutes = int(clock.group(2))
+        seconds = float(clock.group(3))
+        value_s = hours * 3600 + minutes * 60 + seconds
+    else:
+        value_s = parse_number(text)
+    if value_s is None:
+        return None
+    unit_l = (unit or "").lower()
+    if "ms" in unit_l:
+        value_s /= 1000.0
+    elif "us" in unit_l or "µs" in unit_l:
+        value_s /= 1_000_000.0
+    return value_s
+
+
 def _read_text(source: Union[str, bytes, Path, io.IOBase]) -> Tuple[str, str]:
     if isinstance(source, Path):
         return source.read_text(encoding="utf-8-sig", errors="replace"), source.name
@@ -433,18 +456,13 @@ def parse_obd_csv(source: Union[str, bytes, Path, io.IOBase],
                         dtcs.append(m.group(1).upper())
                 continue
             if key == "__time__":
-                v = parse_number(cell)
-                if v is not None:
-                    if "ms" in time_unit:
-                        v /= 1000.0
-                    elif "us" in time_unit or "µs" in time_unit:
-                        v /= 1_000_000.0
+                v = parse_time_value(cell, time_unit)
                 values["t"] = v
                 continue
             if key in values:  # duplicate column name: keep the first
                 continue
             values[key] = parse_number(cell)
-        if not any(v is not None for v in values.values()):
+        if not any(v is not None for k, v in values.items() if k != "t"):
             skipped += 1
             continue
         if "t" not in values:
@@ -885,6 +903,10 @@ def format_enrichment_for_prompt(enrichment: Optional[Dict[str, Any]],
     top = complaints.get("top_components") or []
     vin = enrichment.get("vin") or {}
     vehicle = enrichment.get("vehicle") or {}
+    has_data = bool(recalls or complaints.get("total") or vin.get("make") or vin.get("model")
+                    or vin.get("valid") or top)
+    if not has_data:
+        return ""
     lines: List[str] = ["### NHTSA Safety & Defect Context (live web data)"]
     vline = " ".join(str(vehicle.get(k, "")).strip() for k in ("year", "make", "model", "engine")).strip()
     if vline:

@@ -5,3 +5,6 @@ obd>=0.7.2
 google-genai>=1.0.0
 python-dotenv>=1.0
 pydantic>=2.0
+pytest>=8.0
+pytest-asyncio>=0.23
+httpx>=0.27
