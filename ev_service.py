@@ -24,12 +24,12 @@ import math
 import operator
 import random
 import re
+import select
+import socket
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
-
-import serial
 
 log = logging.getLogger("ev_service")
 
@@ -286,10 +286,134 @@ def is_ext29(p: Dict[str, Any]) -> bool:
 
 
 # --------------------------------------------------------------------------
-# ELM327 transport (real hardware)
+# ELM327 Wi-Fi TCP transport (real hardware)
 # --------------------------------------------------------------------------
-def open_serial(port: str, baud: int) -> serial.Serial:  # patched in tests
-    return serial.Serial(port, baud, timeout=0.1, write_timeout=2)
+DEFAULT_WIFI_HOST = "192.168.0.10"
+DEFAULT_WIFI_PORT = 35000
+COMMON_WIFI_TARGETS: List[Tuple[str, int, str]] = [
+    ("192.168.0.10", 35000, "ELM327 Wi-Fi Default"),
+    ("192.168.4.1", 35000, "ELM327 Wi-Fi AP Alternate"),
+]
+_HOST_RE = re.compile(r"^[A-Za-z0-9._-]{1,253}$")
+
+
+def parse_wifi_endpoint(target: Optional[str], port: Optional[int] = None) -> Tuple[str, int]:
+    """Parse a Wi-Fi ELM327 endpoint ('192.168.0.10:35000', '192.168.0.10', etc.)."""
+    raw = (target or "").strip()
+    if raw.lower().startswith(("socket://", "tcp://")):
+        raw = raw.split("://", 1)[1].strip()
+    if not raw:
+        raise ValueError("No Wi-Fi adapter IP/host specified")
+
+    host = raw
+    parsed_port = port
+    if ":" in raw:
+        h, p_str = raw.rsplit(":", 1)
+        host = h.strip()
+        if not p_str.strip().isdigit():
+            raise ValueError(f"Invalid TCP port in '{target}'")
+        parsed_port = int(p_str.strip())
+
+    if not host or not _HOST_RE.fullmatch(host):
+        raise ValueError(f"Invalid Wi-Fi host '{host}'")
+
+    tcp_port = DEFAULT_WIFI_PORT if parsed_port is None else int(parsed_port)
+    if not (1 <= tcp_port <= 65535):
+        raise ValueError(f"TCP port out of range: {tcp_port}")
+    return host, tcp_port
+
+
+def probe_wifi_target(host: str, port: int = DEFAULT_WIFI_PORT, timeout: float = 0.4) -> bool:
+    """Fast TCP reachability probe for a Wi-Fi ELM327 endpoint."""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
+class WifiELMSocket:
+    """Direct TCP socket wrapper for Wi-Fi ELM327 adapters (e.g. 192.168.0.10:35000)."""
+
+    def __init__(self, host: str, port: int = DEFAULT_WIFI_PORT, timeout: float = 5.0,
+                 read_timeout: float = 0.15) -> None:
+        self.host = host
+        self.port = int(port)
+        self._read_timeout = read_timeout
+        sock = socket.create_connection((self.host, self.port), timeout=timeout)
+        try:
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
+        sock.settimeout(read_timeout)
+        self.sock: Optional[socket.socket] = sock
+        self.is_open: bool = True
+
+    @property
+    def endpoint(self) -> str:
+        return f"{self.host}:{self.port}"
+
+    @property
+    def in_waiting(self) -> int:
+        if not self.is_open or self.sock is None:
+            return 0
+        try:
+            r, _, _ = select.select([self.sock], [], [], 0)
+            return 1 if r else 0
+        except OSError:
+            return 0
+
+    def reset_input_buffer(self) -> None:
+        if not self.is_open or self.sock is None:
+            return
+        for _ in range(16):
+            try:
+                r, _, _ = select.select([self.sock], [], [], 0)
+                if not r:
+                    break
+                chunk = self.sock.recv(4096)
+                if not chunk:
+                    self.close()
+                    break
+            except OSError:
+                break
+
+    def write(self, data: bytes) -> int:
+        if not self.is_open or self.sock is None:
+            raise ConnectionError("Wi-Fi socket is closed")
+        self.sock.sendall(data)
+        return len(data)
+
+    def flush(self) -> None:
+        return None
+
+    def read(self, size: int = 256) -> bytes:
+        if not self.is_open or self.sock is None:
+            return b""
+        try:
+            r, _, _ = select.select([self.sock], [], [], self._read_timeout)
+            if not r:
+                return b""
+            chunk = self.sock.recv(max(size, 256))
+            if not chunk:
+                self.close()
+                raise ConnectionError(f"Wi-Fi ELM327 ({self.endpoint}) closed the connection")
+            return chunk
+        except socket.timeout:
+            return b""
+
+    def close(self) -> None:
+        self.is_open = False
+        sock, self.sock = self.sock, None
+        if sock is not None:
+            try:
+                sock.close()
+            except OSError:
+                pass
+
+
+def open_wifi_socket(host: str, port: int = DEFAULT_WIFI_PORT, timeout: float = 5.0) -> WifiELMSocket:  # patched in tests
+    return WifiELMSocket(host, port, timeout=timeout)
 
 
 class ELMLink:
@@ -303,7 +427,8 @@ class ELMLink:
             s.reset_input_buffer()
         except Exception:
             pass
-        s.write((c + "\r").encode("ascii"))
+        wire = b"\r" if c in ("", "\r") else (c + "\r").encode("ascii")
+        s.write(wire)
         buf = bytearray()
         deadline = time.time() + timeout
         while time.time() < deadline:
@@ -314,7 +439,7 @@ class ELMLink:
                     break
         text = buf.decode("ascii", "replace").replace(">", "")
         lines = [ln.strip() for ln in re.split(r"[\r\n]+", text) if ln.strip()]
-        if lines and lines[0].replace(" ", "").upper() == c.replace(" ", "").upper():
+        if c.strip() and lines and lines[0].replace(" ", "").upper() == c.replace(" ", "").upper():
             lines = lines[1:]  # echo
         return lines
 
@@ -356,31 +481,32 @@ ELM_ERRORS = ("NO DATA", "CAN ERROR", "BUFFER FULL", "UNABLE TO CONNECT", "BUS E
               "STOPPED", "?", "ERROR", "FB ERROR", "DATA ERROR", "BUS BUSY", "<RX ERROR")
 
 
-def detect_baud(port: str, baud: Any) -> Tuple[serial.Serial, int, str]:
-    candidates = [38400, 115200, 9600, 230400, 57600] if str(baud).lower() in ("auto", "", "none") else [int(baud)]
-    last_err = "no response"
-    for b in candidates:
-        ser = None
+def connect_wifi_elm(target: str, port: Optional[int] = None,
+                     timeout: float = 5.0) -> Tuple[Any, str, str]:
+    """Open a TCP socket to a Wi-Fi ELM327 adapter and verify its banner via ATI."""
+    host, tcp_port = parse_wifi_endpoint(target, port)
+    endpoint = f"{host}:{tcp_port}"
+    sock = None
+    try:
+        sock = open_wifi_socket(host, tcp_port, timeout=timeout)
+        sock.write(b"\r")  # wake / flush prompt (matches ELM327.py send_cmd("\r"))
+        time.sleep(0.05)
+        sock.reset_input_buffer()
+        link = ELMLink(sock)
+        resp = " ".join(link.cmd("ATI", 2.5))
+        if "ELM" in resp.upper() or "STN" in resp.upper() or "OBD" in resp.upper():
+            return sock, endpoint, resp
+        sock.close()
+        raise ConnectionError(f"No ELM327 banner from {endpoint} ({resp or 'silent'})")
+    except Exception as e:
         try:
-            ser = open_serial(port, b)
-            time.sleep(0.1)
-            ser.write(b"\r\r")
-            time.sleep(0.2)
-            ser.reset_input_buffer()
-            link = ELMLink(ser)
-            resp = " ".join(link.cmd("ATI", 2.0))
-            if "ELM" in resp.upper() or "STN" in resp.upper() or "OBD" in resp.upper():
-                return ser, b, resp
-            last_err = f"no ELM banner at {b} baud ({resp or 'silent'})"
-            ser.close()
-        except Exception as e:
-            last_err = str(e)
-            try:
-                if ser:
-                    ser.close()
-            except Exception:
-                pass
-    raise ConnectionError(f"Could not find an ELM327 on {port}: {last_err}")
+            if sock is not None:
+                sock.close()
+        except Exception:
+            pass
+        if isinstance(e, ConnectionError):
+            raise
+        raise ConnectionError(f"Could not connect to Wi-Fi ELM327 at {endpoint}: {e}") from e
 
 
 # --------------------------------------------------------------------------
@@ -398,7 +524,7 @@ class EVSession:
     # ---- setup ----
     def initialise(self) -> List[str]:
         L = self.link
-        base = ["ATD", "ATE0", "ATL0", "ATS0", "ATH1", "ATAT1", "ATCAF1", f"ATSP{self.p['protocol']}"]
+        base = ["ATD", "ATE0", "ATL0", "ATS0", "ATH1", "ATAT2", "ATCAF1", f"ATSP{self.p['protocol']}"]
         for c in base + list(self.p.get("init", [])):
             r = L.cmd(c, 2.0)
             self.init_log.append(f"{c} -> {' '.join(r) or '(none)'}")
@@ -790,10 +916,10 @@ class EVController:
         return "\n".join(self.session.link.cmd(cmd, 5.0))
 
 
-def connect_ev(port: str, baud: Any, profile: Dict[str, Any]) -> Tuple[EVController, Dict[str, Any]]:
-    """Open the adapter, initialise it for the profile and do a test poll."""
-    ser, used_baud, banner = detect_baud(port, baud)
-    link = ELMLink(ser)
+def connect_ev(target: str, port: Optional[int], profile: Dict[str, Any]) -> Tuple[EVController, Dict[str, Any]]:
+    """Open the Wi-Fi ELM327 adapter over TCP, initialise it for the profile and do a test poll."""
+    sock, endpoint, banner = connect_wifi_elm(target, port)
+    link = ELMLink(sock)
     sess = EVSession(link, profile, banner)
     sess.initialise()
     if str(profile.get("protocol")) == "0":  # auto: let the ELM search, then learn 11 vs 29-bit
@@ -802,7 +928,7 @@ def connect_ev(port: str, baud: Any, profile: Dict[str, Any]) -> Tuple[EVControl
         sess.ext29 = dpn.strip() in ("7", "9", "B")
         link.state.clear()
     ctrl = EVController(profile, session=sess)
-    info: Dict[str, Any] = {"baud": used_baud, "banner": banner, "init": sess.init_log}
+    info: Dict[str, Any] = {"endpoint": endpoint, "banner": banner, "init": sess.init_log}
     first = next((r for r in profile.get("requests", []) if r.get("type", "uds") != "at"), None)
     if first:
         res = sess.run_request(first)

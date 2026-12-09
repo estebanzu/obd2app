@@ -8,7 +8,7 @@ HOST       ?= 127.0.0.1
 PORT       ?= 8000
 PY_SOURCES := app.py obd_service.py ev_service.py ai_service.py data_fetcher.py replay_service.py obd_parser.py
 
-.PHONY: help setup install build build-backend build-frontend start dev \
+.PHONY: help setup install build build-backend build-frontend start dev stop restart \
         lint test e2e security sanity ci hooks validate check clean
 
 help: ## Show available Makefile targets
@@ -71,6 +71,23 @@ start: $(PY) ## Start backend + frontend server (http://$(HOST):$(PORT))
 dev: $(PY) ## Start backend + frontend with auto-reload for development
 	@echo "[dev] Serving with auto-reload at http://$(HOST):$(PORT)"
 	@$(PY) -m uvicorn app:app --host $(HOST) --port $(PORT) --reload
+
+stop: ## Stop any running OBD2 server instances on port $(PORT)
+	@echo "[stop] Stopping existing OBD2 server instances (port $(PORT))..."
+	@PIDS=$$({ lsof -tiTCP:$(PORT) -sTCP:LISTEN 2>/dev/null; pgrep -f "uvicorn app:app" 2>/dev/null; } | sort -u); \
+	if [ -n "$$PIDS" ]; then \
+		kill $$PIDS 2>/dev/null || true; \
+		sleep 0.5; \
+		STILL=$$({ lsof -tiTCP:$(PORT) -sTCP:LISTEN 2>/dev/null; pgrep -f "uvicorn app:app" 2>/dev/null; } | sort -u); \
+		if [ -n "$$STILL" ]; then \
+			kill -9 $$STILL 2>/dev/null || true; \
+		fi; \
+		echo "[stop] Stopped PID(s): $$PIDS"; \
+	else \
+		echo "[stop] No running instances found."; \
+	fi
+
+restart: stop start ## Kill any running OBD2 server instances and start fresh
 
 lint: $(PY) build-frontend ## Run ruff linter on Python sources and tests
 	@echo "[lint] Running ruff..."

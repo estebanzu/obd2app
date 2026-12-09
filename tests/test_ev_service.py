@@ -161,11 +161,25 @@ def test_formula_evaluator_and_safety():
         ev.eval_formula("1 >> -1", b"")
 
 
+def test_wifi_endpoint_parser():
+    assert ev.parse_wifi_endpoint("192.168.0.10") == ("192.168.0.10", 35000)
+    assert ev.parse_wifi_endpoint("192.168.0.10:35000") == ("192.168.0.10", 35000)
+    assert ev.parse_wifi_endpoint("socket://192.168.4.1:23") == ("192.168.4.1", 23)
+    assert ev.parse_wifi_endpoint("127.0.0.1", 12345) == ("127.0.0.1", 12345)
+    with pytest.raises(ValueError):
+        ev.parse_wifi_endpoint("")
+    with pytest.raises(ValueError):
+        ev.parse_wifi_endpoint("192.168.0.10:99999")
+    with pytest.raises(ValueError):
+        ev.parse_wifi_endpoint("192.168.0.10;rm -rf /")
+
+
 def test_kona_multiframe_isotp_and_uds_dtcs(monkeypatch):
     fake = FakeELM(tesla=False)
-    monkeypatch.setattr(ev, "open_serial", lambda port, baud: fake)
+    monkeypatch.setattr(ev, "open_wifi_socket", lambda host, port, timeout=5.0: fake)
     prof = ev.load_profiles()["hyundai_kia_64kwh"]
-    ctrl, info = ev.connect_ev("COM7", "auto", prof)
+    ctrl, info = ev.connect_ev("192.168.0.10", 35000, prof)
+    assert info["endpoint"] == "192.168.0.10:35000"
     assert info["test_request"]["ok"]
 
     live = ctrl.live()
@@ -189,9 +203,9 @@ def test_kona_multiframe_isotp_and_uds_dtcs(monkeypatch):
 
 def test_tesla_passive_can_monitoring(monkeypatch):
     fake = FakeELM(tesla=True)
-    monkeypatch.setattr(ev, "open_serial", lambda port, baud: fake)
+    monkeypatch.setattr(ev, "open_wifi_socket", lambda host, port, timeout=5.0: fake)
     prof = ev.load_profiles()["tesla_model3y"]
-    ctrl, _ = ev.connect_ev("COM7", "auto", prof)
+    ctrl, _ = ev.connect_ev("192.168.0.10", 35000, prof)
     live = ctrl.live()
     p = {k: v["value"] for k, v in live["pids"].items()}
     assert p["pack_voltage"] == 380.12

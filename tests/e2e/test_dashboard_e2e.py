@@ -81,8 +81,12 @@ def test_ice_simulator_e2e(server_url, page):
     pg, errors = page
     pg.goto(server_url)
     pg.wait_for_selector("#g_rpm")
+    assert pg.input_value("#wifiHost") == "192.168.0.10"
+    assert pg.input_value("#wifiPort") == "35000"
     pg.click(".toggle i")
     assert pg.is_checked("#simToggle")
+    assert pg.is_disabled("#wifiHost")
+    assert pg.is_disabled("#wifiPort")
     pg.click("#btnConnect")
     pg.wait_for_function("document.querySelector('#g_rpm .num').textContent !== '--'", timeout=8000)
 

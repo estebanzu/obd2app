@@ -1,6 +1,6 @@
 "use strict";
 
-const CACHE_NAME = "obd2-ai-shell-v1";
+const CACHE_NAME = "obd2-ai-shell-v2";
 const PRECACHE_URLS = [
   "/",
   "/manifest.webmanifest",

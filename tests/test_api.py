@@ -1,6 +1,9 @@
 """FastAPI integration tests covering hardware, ICE/EV simulators, profiles, raw console, and AI guardrails."""
 from __future__ import annotations
 
+import socket
+import threading
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -32,8 +35,11 @@ def test_root_and_ports_and_ev_profiles(client):
 
     r = client.get("/api/ports")
     assert r.status_code == 200
-    assert "ports" in r.json()
-    assert r.json()["baud_options"] == ["auto", 38400, 115200]
+    body = r.json()
+    assert body["transport"] == "wifi"
+    assert body["default_host"] == "192.168.0.10"
+    assert body["default_port"] == 35000
+    assert "ports" in body and body["ports"][0]["device"] == "192.168.0.10:35000"
 
     r = client.get("/api/ev/profiles")
     assert r.status_code == 200
@@ -91,11 +97,174 @@ def test_ev_simulator_lifecycle(client):
     assert client.post("/api/scan").json()["stored_dtcs"] == []
 
 
-def test_bad_port_does_not_crash(client):
-    r = client.post("/api/connect", json={"port": "COM999", "baud": "38400"})
+def _free_tcp_port() -> int:
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+class FakeWifiELMServer:
+    """In-process TCP ELM327 v1.5 Wi-Fi adapter mimicking the real hardware over 127.0.0.1."""
+
+    def __init__(self, car_on: bool = True):
+        self.car_on = car_on
+        self.cleared = False
+        self.seen_cmds: list[str] = []
+        self.srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self.srv.bind(("127.0.0.1", 0))
+        self.srv.listen(4)
+        self.srv.settimeout(0.2)
+        self.port = self.srv.getsockname()[1]
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._accept_loop, daemon=True)
+        self._thread.start()
+
+    def _accept_loop(self) -> None:
+        while not self._stop.is_set():
+            try:
+                conn, _ = self.srv.accept()
+            except socket.timeout:
+                continue
+            except OSError:
+                break
+            threading.Thread(target=self._handle_conn, args=(conn,), daemon=True).start()
+
+    def _handle_conn(self, conn: socket.socket) -> None:
+        conn.settimeout(0.2)
+        buf = b""
+        try:
+            while not self._stop.is_set():
+                try:
+                    chunk = conn.recv(1024)
+                except socket.timeout:
+                    continue
+                if not chunk:
+                    break
+                buf += chunk
+                while b"\r" in buf:
+                    raw_cmd, buf = buf.split(b"\r", 1)
+                    cmd = raw_cmd.decode("ascii", errors="ignore").strip().upper().replace(" ", "")
+                    resp = self._respond(cmd)
+                    conn.sendall((resp + "\r\r>").encode("ascii"))
+        except OSError:
+            pass
+        finally:
+            conn.close()
+
+    def _respond(self, c: str) -> str:
+        if not c:
+            return "?"
+        self.seen_cmds.append(c)
+        if c == "ATI":
+            return "ELM327 v1.5"
+        if c == "ATRV":
+            return "12.4V"
+        if c == "ATDP":
+            return "AUTO, ISO 15765-4 (CAN 11/500)" if self.car_on else "AUTO"
+        if c == "ATDPN":
+            return "A6" if self.car_on else "A0"
+        if c.startswith("AT"):
+            return "OK"
+        if not self.car_on:
+            return "NO DATA"
+        table = {
+            # Supports PIDs 01, 04, 05, 06, 07, 0B, 0C, 0D, 0F, 10, 11 (not 42 -> exercises ATRV fallback!)
+            "0100": "SEARCHING...\r41 00 98 3B A0 11\r41 00 98 3B A0 11",
+            "0101": "41 01 82 07 65 00",  # MIL ON, 2 DTCs
+            "0105": "41 05 82",           # 90 C
+            "0106": "41 06 8C",           # +9.38% STFT
+            "0107": "41 07 90",           # +12.5% LTFT
+            "010B": "41 0B 21",           # 33 kPa MAP
+            "010C": "41 0C 0B B8",        # 750 rpm
+            "010D": "41 0D 00",           # 0 km/h
+            "0110": "41 10 01 0E",        # 2.70 g/s MAF
+            "0111": "41 11 26",           # 14.9% throttle
+            "03": "43 02 01 71 03 00" if not self.cleared else "43 00",
+            "07": "47 01 01 74" if not self.cleared else "47 00",
+            "0A": "4A 00",
+            "020200": "42 02 00 01 71" if not self.cleared else "NO DATA",
+            "020C00": "42 0C 00 1F 40",   # 2000 rpm freeze frame
+            "04": "44",
+        }
+        if c == "04":
+            self.cleared = True
+        return table.get(c, "NO DATA")
+
+    def close(self) -> None:
+        self._stop.set()
+        try:
+            self.srv.close()
+        except OSError:
+            pass
+        self._thread.join(timeout=1.0)
+
+
+def test_bad_wifi_target_does_not_crash(client):
+    unused_port = _free_tcp_port()
+    r = client.post("/api/connect", json={"host": "127.0.0.1", "tcp_port": unused_port})
     assert r.status_code == 200
     assert r.json()["connected"] is False
     assert "error" in r.json()
+
+    r2 = client.post("/api/connect", json={"port": "bad host;inject"})
+    assert r2.status_code == 200
+    assert r2.json()["connected"] is False
+    assert "error" in r2.json()
+
+
+def test_wifi_tcp_ice_full_lifecycle(client):
+    srv = FakeWifiELMServer(car_on=True)
+    try:
+        r = client.post("/api/connect", json={"host": "127.0.0.1", "tcp_port": srv.port, "vehicle_type": "ice"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["mode"] == "obd"
+        assert body["car_connected"] is True
+        assert body["transport"] == "wifi"
+        assert body["port"] == f"127.0.0.1:{srv.port}"
+        assert "ATSP0" in srv.seen_cmds and "ATD" in srv.seen_cmds and "ATAT2" in srv.seen_cmds
+        assert "ATZ" not in srv.seen_cmds  # matches ELM327.py (avoids Wi-Fi reset hang)
+
+        live = client.get("/api/telemetry?once=true").json()["pids"]
+        assert live["rpm"]["value"] == 750.0
+        assert live["coolant_temp"]["value"] == 90.0
+        assert live["maf"]["value"] == 2.7
+        assert live["voltage"]["value"] == 12.4  # ATRV fallback when 0142 unsupported
+
+        scan = client.post("/api/scan").json()
+        assert scan["mil_on"] is True
+        assert {d["code"] for d in scan["stored_dtcs"]} == {"P0171", "P0300"}
+        assert scan["pending_dtcs"][0]["code"] == "P0174"
+        assert scan["freeze_frame"]["dtc"]["code"] == "P0171"
+        assert scan["freeze_frame"]["data"]["DTC_RPM"]["value"] == 2000.0
+
+        raw = client.post("/api/raw", json={"command": "ATRV"}).json()
+        assert raw["ok"] is True and "12.4V" in raw["response"]
+
+        assert client.post("/api/clear").json()["ok"] is True
+        assert client.post("/api/scan").json()["stored_dtcs"] == []
+        assert client.post("/api/disconnect").json()["connected"] is False
+    finally:
+        srv.close()
+
+
+def test_wifi_tcp_ignition_off_raw_fallback(client):
+    srv = FakeWifiELMServer(car_on=False)
+    try:
+        r = client.post("/api/connect", json={"port": f"127.0.0.1:{srv.port}"})
+        assert r.status_code == 200
+        body = r.json()
+        assert body["mode"] == "raw"
+        assert body["connected"] is True
+        assert body["car_connected"] is False
+        assert "warning" in body
+
+        raw = client.post("/api/raw", json={"command": "ATRV"}).json()
+        assert raw["ok"] is True and "12.4V" in raw["response"]
+        assert client.post("/api/disconnect").json()["connected"] is False
+    finally:
+        srv.close()
 
 
 def test_profiles_crud_and_ai_without_key(client, monkeypatch):

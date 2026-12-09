@@ -240,17 +240,13 @@ table.kv td:last-child{text-align:right;font-family:var(--mono)}
         </div>
       </div>
       <div id="liveControls">
-        <label for="port">COM Port (ELM327)</label>
+        <label for="wifiHost">Wi-Fi ELM327 (IP &amp; TCP Port)</label>
         <div class="row">
-          <select id="port"><option value="">Scanning…</option></select>
-          <button class="btn icon" id="btnRefresh" title="Rescan ports">⟳</button>
+          <input type="text" id="wifiHost" value="192.168.0.10" placeholder="192.168.0.10" style="flex:1" autocomplete="off">
+          <input type="text" id="wifiPort" value="35000" placeholder="35000" style="width:76px;text-align:center;font-family:var(--mono)" inputmode="numeric" autocomplete="off">
+          <button class="btn icon" id="btnRefresh" title="Probe Wi-Fi ELM327 reachability">⟳</button>
         </div>
-        <label for="baud">Baud Rate</label>
-        <select id="baud">
-          <option value="auto">Auto-detect</option>
-          <option value="38400">38400 (most clones)</option>
-          <option value="115200">115200</option>
-        </select>
+        <div class="hint" id="wifiProbeHint" style="margin-top:4px">TCP socket · default 192.168.0.10:35000</div>
         <div class="switch">
           <div><b>Demo / Simulator Mode</b><span id="simDesc">Fake lean + misfire vehicle for desk testing</span></div>
           <label class="toggle" style="margin:0"><input type="checkbox" id="simToggle"><i></i></label>
@@ -292,7 +288,7 @@ table.kv td:last-child{text-align:right;font-family:var(--mono)}
         <button class="btn primary" id="btnConnect" style="flex:1">Connect</button>
         <button class="btn" id="btnDisconnect" style="flex:1" disabled>Disconnect</button>
       </div>
-      <div class="hint" id="connHint">Tip: ELM327 v2.1 clones can take 10–30 s to negotiate the protocol. Turn the ignition ON first.</div>
+      <div class="hint" id="connHint">Tip: Join the ELM327 Wi-Fi network (default 192.168.0.10:35000) and turn ignition ON first.</div>
     </section>
 
     <section class="card">
@@ -797,8 +793,8 @@ function setVehicleType(vt, rebuild=true){
     ? "Fake EV pack (96/98 cells, weak cell #37, P0A7F)"
     : "Fake lean + misfire vehicle for desk testing";
   $("connHint").textContent = state.vehicleType === "ev"
-    ? "Car must be ON / READY. Drop custom JSON profiles in ev_profiles/ and click ⟳."
-    : "Tip: ELM327 v2.1 clones can take 10–30 s to negotiate the protocol. Turn the ignition ON first.";
+    ? "Join the ELM327 Wi-Fi network (192.168.0.10:35000), car ON / READY. Drop JSON profiles in ev_profiles/ and click ⟳."
+    : "Tip: Join the ELM327 Wi-Fi network (default 192.168.0.10:35000) and turn ignition ON first.";
   $("chips").innerHTML = (state.vehicleType === "ev" ? EV_CHIPS : ICE_CHIPS)
     .map(c => `<span class="chip">${esc(c)}</span>`).join("");
   if (rebuild && state.gaugeSet !== state.vehicleType) buildGauges(state.vehicleType);
@@ -827,16 +823,24 @@ function renderEvNote(){
 }
 
 /* ---------------- connection ---------------- */
-async function loadPorts(){
+async function loadPorts(probe=false){
   try{
-    const d = await api("/api/ports");
-    const sel = $("port"), prev = sel.value;
-    sel.innerHTML = d.ports.length
-      ? d.ports.map(p => `<option value="${esc(p.device)}">${esc(p.device)} — ${esc(p.description || p.manufacturer || "Serial device")}</option>`).join("")
-      : '<option value="">No COM ports found — plug in adapter or use Simulator</option>';
-    if (prev && d.ports.some(p => p.device === prev)) sel.value = prev;
-    else { const elm = d.ports.find(p => /elm|obd|ch340|cp210|ftdi|prolific|usb.serial|bluetooth/i.test(p.description + p.manufacturer)); if (elm) sel.value = elm.device; }
-  }catch(e){ toast("Port scan failed: " + e.message, "err"); }
+    const d = await api(probe ? "/api/ports?probe=true" : "/api/ports");
+    if (!$("wifiHost").value.trim() && d.default_host) $("wifiHost").value = d.default_host;
+    if (!$("wifiPort").value.trim() && d.default_port) $("wifiPort").value = String(d.default_port);
+    if (probe){
+      const hit = (d.ports || []).find(p => p.reachable);
+      if (hit){
+        $("wifiHost").value = hit.host;
+        $("wifiPort").value = String(hit.port);
+        $("wifiProbeHint").textContent = `Reachable: ${hit.device} (${hit.description})`;
+        toast(`Wi-Fi ELM327 reachable at ${hit.device}`, "ok");
+      } else {
+        $("wifiProbeHint").textContent = "Not reachable — connect to the ELM327 Wi-Fi SSID first";
+        toast("No Wi-Fi ELM327 answered TCP probe. Join its Wi-Fi network and retry.", "warn");
+      }
+    }
+  }catch(e){ toast("Wi-Fi probe failed: " + e.message, "err"); }
 }
 function applyStatus(s){
   state.status = s;
@@ -847,6 +851,8 @@ function applyStatus(s){
   $("statusText").textContent = label + (s.port && s.mode !== "simulator" ? " · " + s.port : "") + (s.protocol ? " · " + s.protocol : "");
   $("statusPill").title = s.message || "";
   const car = s.car_connected, any = s.connected;
+  if (any && s.host) $("wifiHost").value = s.host;
+  if (any && s.tcp_port) $("wifiPort").value = String(s.tcp_port);
   if (any && s.vehicle_type) setVehicleType(s.vehicle_type, true);
   if (any && s.ev_profile && s.ev_profile.id) $("evProfile").value = s.ev_profile.id;
   if (any) setDataSource(td ? "testdata" : "live", false);
@@ -857,7 +863,8 @@ function applyStatus(s){
   $("evProfile").disabled = any;
   document.querySelectorAll("#vtypeSeg button").forEach(b => b.disabled = any);
   document.querySelectorAll("#sourceSeg button").forEach(b => b.disabled = any);
-  $("port").disabled = $("baud").disabled = any || $("simToggle").checked || td;
+  const wifiLocked = any || $("simToggle").checked || td;
+  $("wifiHost").disabled = $("wifiPort").disabled = $("btnRefresh").disabled = wifiLocked;
   const tdLocked = any && !td;
   ["tdScenario","tdDataset","btnTdLoad","btnTdUpload","btnTdRefresh","tdFile"].forEach(id => { if ($(id)) $(id).disabled = tdLocked; });
   ["btnTdPlay","btnTdPause","btnTdStep","btnTdBack","tdScrub"].forEach(id => { if ($(id)) $(id).disabled = !td; });
@@ -868,11 +875,14 @@ async function connect(){
   if (state.dataSource === "testdata") return connectTestData();
   const btn = $("btnConnect"); const sim = $("simToggle").checked;
   const vt = state.vehicleType, evp = $("evProfile").value;
-  if (!sim && !$("port").value){ toast("Select a COM port or enable Simulator mode.", "warn"); return; }
+  const host = $("wifiHost").value.trim();
+  const tcpPort = parseInt($("wifiPort").value.trim(), 10) || 35000;
+  if (!sim && !host){ toast("Enter the Wi-Fi ELM327 IP address or enable Simulator mode.", "warn"); return; }
   busy(btn, true, sim ? "Starting…" : "Connecting…");
-  term(`--- connecting ${vt.toUpperCase()} ${sim ? "SIMULATOR" : $("port").value} @ ${$("baud").value}${vt === "ev" ? " [" + evp + "]" : ""} ---`, "i");
+  const target = `${host}:${tcpPort}`;
+  term(`--- connecting ${vt.toUpperCase()} ${sim ? "SIMULATOR" : "Wi-Fi " + target}${vt === "ev" ? " [" + evp + "]" : ""} ---`, "i");
   try{
-    const s = await api("/api/connect", {method:"POST", body:{port:$("port").value, baud:$("baud").value, simulator:sim, vehicle_type:vt, ev_profile:evp}});
+    const s = await api("/api/connect", {method:"POST", body:{host, tcp_port:tcpPort, port:target, simulator:sim, vehicle_type:vt, ev_profile:evp}});
     busy(btn, false); applyStatus(s);
     if (s.error){ toast(s.error, "err", 8000); term(s.error, "e"); }
     else if (s.warning){ toast(s.warning, "warn", 9000); term(s.warning, "i"); }
@@ -1241,7 +1251,7 @@ $("vVin").addEventListener("change", () => { if ($("vVin").value.trim().length >
 $("vtypeSeg").addEventListener("click", e => { const b = e.target.closest("button"); if (b && !b.disabled) setVehicleType(b.dataset.vt); });
 $("evProfile").onchange = renderEvNote;
 $("btnReloadEv").onclick = async () => { await loadEvProfiles(); toast("EV profiles reloaded", "ok"); };
-$("btnRefresh").onclick = loadPorts;
+$("btnRefresh").onclick = () => loadPorts(true);
 $("btnConnect").onclick = connect;
 $("btnDisconnect").onclick = disconnect;
 $("btnScan").onclick = scan;
@@ -1259,7 +1269,7 @@ $("btnHistory").onclick = openHistory;
 $("btnSaveProfile").onclick = saveProfile;
 $("btnDelProfile").onclick = deleteProfile;
 $("profileSel").onchange = () => { const p = state.profiles.find(x => x.id === $("profileSel").value); if (p) setVehicle(p.vehicle); };
-$("simToggle").onchange = () => { $("port").disabled = $("baud").disabled = $("simToggle").checked; };
+$("simToggle").onchange = () => { const on = $("simToggle").checked; $("wifiHost").disabled = $("wifiPort").disabled = $("btnRefresh").disabled = on; };
 window.addEventListener("beforeunload", stopStream);
 
 /* ---------------- PWA ---------------- */

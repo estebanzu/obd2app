@@ -35,7 +35,7 @@ import data_fetcher  # noqa: E402
 import ev_service  # noqa: E402
 import replay_service  # noqa: E402
 from ai_service import ai  # noqa: E402  (needs env loaded first)
-from obd_service import BAUD_OPTIONS, OBDService, service  # noqa: E402
+from obd_service import DEFAULT_WIFI_HOST, DEFAULT_WIFI_PORT, TRANSPORT_TYPE, OBDService, service  # noqa: E402
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("app")
@@ -43,7 +43,7 @@ log = logging.getLogger("app")
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     yield
-    service.disconnect()  # release the COM port on shutdown
+    service.disconnect()  # close the Wi-Fi ELM327 TCP socket on shutdown
 
 
 app = FastAPI(title="AI OBD2 Diagnostic", version="1.0.0", lifespan=lifespan)
@@ -90,8 +90,9 @@ MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._:/-]{1,100}$")
 # Models
 # --------------------------------------------------------------------------
 class ConnectReq(BaseModel):
-    port: Optional[str] = None
-    baud: Any = "auto"
+    host: Optional[str] = None         # Wi-Fi ELM327 IP/hostname (default 192.168.0.10)
+    tcp_port: Optional[int] = None     # Wi-Fi ELM327 TCP port (default 35000)
+    port: Optional[str] = None         # Optional "host:port" shorthand
     simulator: bool = False
     vehicle_type: str = "ice"          # "ice" (gas/diesel/hybrid OBD-II) or "ev"
     ev_profile: Optional[str] = None   # id of a JSON profile in ev_profiles/
@@ -181,8 +182,13 @@ def pwa_service_worker():
 # Hardware
 # --------------------------------------------------------------------------
 @app.get("/api/ports")
-def api_ports():
-    return {"ports": OBDService.list_ports(), "baud_options": BAUD_OPTIONS}
+def api_ports(probe: bool = False):
+    return {
+        "transport": TRANSPORT_TYPE,
+        "default_host": DEFAULT_WIFI_HOST,
+        "default_port": DEFAULT_WIFI_PORT,
+        "ports": OBDService.list_ports(probe=probe),
+    }
 
 
 @app.get("/api/status")
@@ -193,9 +199,19 @@ def api_status():
 @app.post("/api/connect")
 def api_connect(req: ConnectReq):
     try:
-        return service.connect(req.port, req.baud, req.simulator, req.vehicle_type, req.ev_profile,
-                               test_data=req.test_data, scenario=req.scenario, dataset=req.dataset,
-                               csv_text=req.csv_text, csv_name=req.csv_name)
+        return service.connect(
+            port=req.port,
+            simulator=req.simulator,
+            vehicle_type=req.vehicle_type,
+            ev_profile=req.ev_profile,
+            test_data=req.test_data,
+            scenario=req.scenario,
+            dataset=req.dataset,
+            csv_text=req.csv_text,
+            csv_name=req.csv_name,
+            host=req.host,
+            tcp_port=req.tcp_port,
+        )
     except Exception as e:  # never crash the server on flaky adapters
         log.exception("connect failed")
         service.disconnect()
