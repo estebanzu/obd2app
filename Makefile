@@ -6,7 +6,7 @@ UV         := $(shell command -v uv 2>/dev/null)
 NODE       := $(shell command -v node 2>/dev/null)
 HOST       ?= 127.0.0.1
 PORT       ?= 8000
-PY_SOURCES := app.py obd_service.py ev_service.py ai_service.py data_fetcher.py replay_service.py obd_parser.py
+PY_SOURCES := app.py obd_service.py ev_service.py ai_service.py data_fetcher.py replay_service.py obd_parser.py obd2_find_device.py
 
 .PHONY: help setup install build build-backend build-frontend start dev stop restart \
         lint test e2e security sanity ci hooks validate check clean

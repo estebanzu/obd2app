@@ -24,6 +24,7 @@ A locally hosted, installable **AI-powered OBD-II & EV Diagnostic PWA** for Wind
 | `replay_service.py` | Core runtime Test Data / scenario / CSV replay controller wired into `obd_service.py` and `/api/testdata/*` |
 | `data_fetcher.py` | Core runtime NHTSA vPIC/recalls/complaints client (with disk cache), forgiving Car Scanner/Torque CSV normalizer, CLI external dataset fetcher |
 | `obd_parser.py` | Standalone pure ELM327/OBD-II hex parser (covered by `tests/test_obd_parser.py`; not currently imported by the runtime server) |
+| `obd2_find_device.py` | Standalone WiFi ELM327 discovery CLI (subnet ping scan + `ATI` probe on port 35000; not imported by the runtime server) |
 | `static/index.html` | Dark-mode PWA dashboard, dynamic ICE/EV SVG gauges + min/max, HV cell bar chart, Test Data replay controls, NHTSA panel, raw console drawer, markdown renderer, modals |
 | `static/manifest.webmanifest`, `static/sw.js`, `static/icons/` | PWA Web App Manifest, root-scoped Service Worker (caches shell/icons only; strict `/api/*` bypass), SVG/PNG/maskable/Apple icons |
 | `ev_profiles/*.json` | Declarative EV CAN/UDS decoders (files prefixed with `_` are templates and ignored at runtime) |
@@ -32,7 +33,7 @@ A locally hosted, installable **AI-powered OBD-II & EV Diagnostic PWA** for Wind
 | `tests/test_ev_service.py` | Unit + FakeELM ISO-TP/UDS/Tesla CAN protocol and formula safety tests |
 | `tests/test_nhtsa_enrichment.py`, `tests/test_obd_parser.py`, `tests/test_ai_diagnostic_quality.py` | NHTSA offline/cache tests, pure OBD parser tests, and AI prompt/quality tests |
 | `tests/e2e/test_dashboard_e2e.py` | Playwright browser E2E tests for ICE, EV, and PWA manifest/Service Worker flows |
-| `Makefile` | Canonical build, start, lint, test, e2e, security, and validation commands across all 7 backend Python modules + frontend/SW JS |
+| `Makefile` | Canonical build, start, lint, test, e2e, security, and validation commands across all 8 backend Python modules + frontend/SW JS |
 | `start.bat` | Windows one-click launcher (keep CRLF line endings!) |
 
 ---
@@ -42,11 +43,11 @@ A locally hosted, installable **AI-powered OBD-II & EV Diagnostic PWA** for Wind
 Always use the `Makefile` targets rather than ad-hoc commands:
 
 ```bash
-make build       # Compile all 7 Python modules, check app import (deprecation warnings = errors), validate EV JSONs + PWA manifest/JS/sw.js
+make build       # Compile all 8 Python modules, check app import (deprecation warnings = errors), validate EV JSONs + PWA manifest/JS/sw.js
 make lint        # ruff check (all Python sources + tests) + frontend/SW JS check
 make test        # Unit & FastAPI integration tests (pytest)
 make e2e         # Playwright E2E browser tests (spins up an ephemeral server on a free port)
-make security    # bandit (SAST across all 7 Python modules) + pip-audit (CVEs) + secret & eval/exec hygiene checks
+make security    # bandit (SAST across all 8 Python modules) + pip-audit (CVEs) + secret & eval/exec hygiene checks
 make sanity      # Fast sanity gate (build -> lint -> test), also run by .githooks/pre-commit
 make ci          # Full read-only CI pipeline (alias for validate)
 make hooks       # Install tracked Git pre-commit hook (core.hooksPath=.githooks)
